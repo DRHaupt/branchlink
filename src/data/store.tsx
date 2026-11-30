@@ -3,6 +3,7 @@ import { buildSeed, DATA_VERSION } from './seed';
 import type { DataState, Rental } from './types';
 import { deriveAlerts } from '../lib/alerts';
 import { LOCAL_ACTIONS, reducer, type Action, type ActionMeta } from './reducer';
+import { api, ApiError } from '../lib/api';
 
 export type { Action } from './reducer';
 
@@ -10,7 +11,7 @@ const STORAGE_KEY = 'branchlink.data';
 const USER_KEY = 'branchlink.user';
 
 /** 'server': shared data from the API. 'local': demo data kept in this browser only. */
-export type SyncMode = 'loading' | 'server' | 'local';
+export type SyncMode = 'server' | 'local';
 
 function loadLocal(): DataState {
   try {
@@ -72,52 +73,44 @@ let idSeq = 0;
 const clientId = Math.random().toString(36).slice(2, 7);
 const makeId = (p: string) => `${p}-${Date.now().toString(36)}${clientId}${(idSeq++).toString(36)}`;
 
-async function fetchState(): Promise<{ state: DataState; seq: number } | null> {
-  try {
-    const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), 4000);
-    const res = await fetch('/api/state', { signal: ctrl.signal, headers: { accept: 'application/json' } });
-    clearTimeout(t);
-    if (!res.ok || !res.headers.get('content-type')?.includes('application/json')) return null;
-    return (await res.json()) as { state: DataState; seq: number };
-  } catch {
-    return null;
-  }
+async function fetchState(): Promise<{ state: DataState; seq: number }> {
+  return api<{ state: DataState; seq: number }>('/api/state');
 }
 
-export function DataProvider({ children }: { children: ReactNode }) {
+/**
+ * Holds the shared data. In server mode it mirrors the API and applies live
+ * changes from everyone; in local mode it keeps demo data in this browser.
+ */
+export function DataProvider({ children, mode, onUnauthorized }: { children: ReactNode; mode: 'server' | 'local'; onUnauthorized: () => void }) {
   const [replica, send] = useReducer(replicaReducer, { data: null, seq: 0 });
-  const [mode, setMode] = useState<SyncMode>('loading');
   const [syncError, setSyncError] = useState<string | null>(null);
   const latest = useRef(replica);
   latest.current = replica;
+  const unauthorized = useRef(onUnauthorized);
+  unauthorized.current = onUnauthorized;
+
+  const fail = useCallback((err: unknown, prefix: string) => {
+    if (err instanceof ApiError && (err.status === 401 || err.status === 403) && /sign in|temporary password/i.test(err.message)) {
+      unauthorized.current();
+      return;
+    }
+    setSyncError(`${prefix}${err instanceof Error ? err.message : String(err)}`);
+  }, []);
 
   const refetch = useCallback(async () => {
-    const r = await fetchState();
-    if (r) {
+    try {
+      const r = await fetchState();
       send({ kind: 'hydrate', data: r.state, seq: r.seq });
       setSyncError(null);
+    } catch (e) {
+      fail(e, '');
     }
-    return !!r;
-  }, []);
+  }, [fail]);
 
-  // Startup: use the API when it answers, otherwise fall back to browser-only demo data.
   useEffect(() => {
-    let cancelled = false;
-    fetchState().then((r) => {
-      if (cancelled) return;
-      if (r) {
-        send({ kind: 'hydrate', data: r.state, seq: r.seq });
-        setMode('server');
-      } else {
-        send({ kind: 'hydrate', data: loadLocal(), seq: 0 });
-        setMode('local');
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    if (mode === 'local') send({ kind: 'hydrate', data: loadLocal(), seq: 0 });
+    else refetch();
+  }, [mode, refetch]);
 
   // Live updates from other users.
   useEffect(() => {
@@ -129,7 +122,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
       opened = true;
       setSyncError(null);
     };
-    es.onerror = () => setSyncError('Connection to the server lost. Reconnecting…');
+    es.onerror = () => {
+      setSyncError('Connection to the server lost. Reconnecting…');
+      // The stream also closes when the session ends; check before retrying forever.
+      api('/api/auth/me').catch((e) => fail(e, ''));
+    };
     es.onmessage = (e) => {
       const msg = JSON.parse(e.data) as { type: 'action'; action: Action; meta: ActionMeta } | { type: 'reload' };
       if (msg.type === 'reload') {
@@ -141,7 +138,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       else if (msg.meta.seq > cur + 1) refetch();
     };
     return () => es.close();
-  }, [mode, refetch]);
+  }, [mode, refetch, fail]);
 
   // Browser-only persistence for local mode.
   useEffect(() => {
@@ -175,14 +172,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
         else send({ kind: 'apply', action, meta: { seq: Math.max(cur.seq + 1, Date.now()), at: new Date().toISOString(), actor } });
         return;
       }
-      fetch('/api/actions', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-user-id': actor },
-        body: JSON.stringify({ action }),
-      })
-        .then(async (res) => {
-          const body = await res.json().catch(() => ({}));
-          if (!res.ok) throw new Error(body.error ?? `Server returned ${res.status}`);
+      api<{ reload?: boolean; meta?: ActionMeta }>('/api/actions', { body: { action } })
+        .then((body) => {
           if (body.reload) refetch();
           else if (body.meta) {
             const seqNow = latest.current.seq;
@@ -191,9 +182,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
           }
           setSyncError(null);
         })
-        .catch((err: Error) => setSyncError(`Change not saved: ${err.message}`));
+        .catch((err) => fail(err, 'Change not saved: '));
     },
-    [mode, refetch],
+    [mode, refetch, fail],
   );
 
   const value = useMemo(

@@ -1,5 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { DataProvider } from './data/store';
+import { AuthProvider } from './auth/AuthProvider';
+import { Users } from './pages/Users';
 import { Layout } from './components/Layout';
 import { Overview } from './pages/Overview';
 import { Assets } from './pages/Assets';
@@ -17,7 +19,9 @@ import { Alerts } from './pages/Alerts';
 
 export function App() {
   return (
-    <DataProvider>
+    <AuthProvider>
+      {(mode, expire) => (
+    <DataProvider mode={mode} onUnauthorized={expire}>
       <BrowserRouter>
         <Routes>
           <Route element={<Layout />}>
@@ -34,11 +38,14 @@ export function App() {
             <Route path="transfers" element={<Transfers />} />
             <Route path="alerts" element={<Alerts />} />
             <Route path="field" element={<Field />} />
+            <Route path="admin/users" element={<Users />} />
             <Route path="standards" element={<Standards />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>
       </BrowserRouter>
     </DataProvider>
+      )}
+    </AuthProvider>
   );
 }

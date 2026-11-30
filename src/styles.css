@@ -2783,3 +2783,92 @@ a.stat:hover {
 .sync-off i {
   background: var(--amber-500);
 }
+
+/* ---------- Sign-in ---------- */
+.auth {
+  min-height: 100vh;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 14vh 16px 32px;
+  background: var(--canvas);
+}
+.auth-card {
+  width: 100%;
+  max-width: 380px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 28px 28px 24px;
+}
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 600;
+  font-size: 14px;
+  margin-bottom: 24px;
+}
+.auth-card h1 {
+  font-size: 18px;
+  letter-spacing: -0.2px;
+  margin-bottom: 16px;
+}
+.auth-sub {
+  margin: -6px 0 18px;
+  color: var(--text-2);
+}
+.auth-card .btn.block {
+  height: 36px;
+  margin-top: 4px;
+}
+.auth-card .input {
+  height: 36px;
+}
+.auth-error,
+.auth-notice {
+  margin: 0 0 14px;
+  padding: 8px 10px;
+  border-radius: var(--r);
+  border: 1px solid;
+  font-size: 12.5px;
+}
+.auth-error {
+  background: var(--red-50);
+  border-color: var(--red-200);
+  color: var(--red-700);
+}
+.auth-notice {
+  background: var(--surface-sunk);
+  border-color: var(--border);
+  color: var(--text-2);
+}
+.auth-foot {
+  margin: 18px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted);
+}
+.auth-alt {
+  display: block;
+  margin: 16px auto 0;
+}
+.temp-creds {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  background: var(--surface-sunk);
+  grid-template-columns: 140px 1fr;
+  align-items: center;
+}
+.temp-creds dd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.temp-pass {
+  font-size: 15px;
+  letter-spacing: 0.5px;
+  color: var(--text);
+}

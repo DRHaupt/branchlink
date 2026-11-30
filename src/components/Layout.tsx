@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
   BookOpen,
   Boxes,
   ChevronDown,
+  KeyRound,
+  LogOut,
+  UserCog,
   LayoutGrid,
   Menu,
   Network,
@@ -18,7 +21,10 @@ import {
   Users,
 } from 'lucide-react';
 import { useAlerts, useLookups, useStore } from '../data/store';
-import { Avatar } from './ui';
+import { Avatar, Modal } from './ui';
+import { useAuth } from '../auth/AuthProvider';
+import { PasswordFields } from '../auth/screens';
+import { api } from '../lib/api';
 import { CommandPalette } from './CommandPalette';
 import { AlertBell } from './AlertBell';
 
@@ -26,6 +32,8 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
 
 export function Layout() {
   const { state, syncError } = useStore();
+  const auth = useAuth();
+  const isAdmin = auth.mode === 'server' && !!auth.me?.isAdmin;
   const [navOpen, setNavOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const loc = useLocation();
@@ -78,6 +86,7 @@ export function Layout() {
           <NavItem to="/alerts" icon={Bell} label="Alerts" count={alertCount} />
           <div className="nav-gap" />
           <NavItem to="/standards" icon={BookOpen} label="Data standards" />
+          {isAdmin && <NavItem to="/admin/users" icon={UserCog} label="Users and access" />}
         </nav>
         <div className="side-foot">
           <SyncStatus />
@@ -137,7 +146,10 @@ function NavItem({ to, end, icon: Icon, label, count }: { to: string; end?: bool
 function UserMenu() {
   const { state, dispatch } = useStore();
   const { me, branch } = useLookups();
+  const auth = useAuth();
+  const nav = useNavigate();
   const [open, setOpen] = useState(false);
+  const [changing, setChanging] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -152,48 +164,121 @@ function UserMenu() {
     };
   }, [open]);
 
+  const server = auth.mode === 'server';
+  const canReset = !server || auth.me?.isAdmin;
+  const name = me?.name ?? auth.me?.email ?? 'Signed in';
+
   return (
     <div className="usermenu" ref={ref}>
       <button className="usermenu-btn" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-        <Avatar initials={me.initials} size={24} />
+        <Avatar initials={me?.initials ?? '?'} size={24} />
         <span className="usermenu-text">
-          <span className="strong">{me.name}</span>
-          <span className="muted">
-            {me.role}, {branch.get(me.branchId)?.name}
-          </span>
+          <span className="strong">{name}</span>
+          <span className="muted">{me ? `${me.role}, ${branch.get(me.branchId)?.name}` : auth.me?.email}</span>
         </span>
         <ChevronDown size={14} className="muted" />
       </button>
       {open && (
         <div className="menu">
-          <div className="menu-label">Switch demo user</div>
-          {state.users.map((u) => (
-            <button
-              key={u.id}
-              className={u.id === me.id ? 'menu-item active' : 'menu-item'}
-              onClick={() => {
-                dispatch({ type: 'switchUser', userId: u.id });
-                setOpen(false);
-              }}
-            >
-              <Avatar initials={u.initials} />
-              <span>{u.name}</span>
-              <span className="muted">{u.role}</span>
-            </button>
-          ))}
-          <div className="menu-sep" />
-          <button
-            className="menu-item"
-            onClick={() => {
-              if (confirm('Reset all demo data to the starting fleet?')) dispatch({ type: 'reset' });
-              setOpen(false);
-            }}
-          >
-            <RotateCcw size={14} />
-            <span>Reset demo data</span>
-          </button>
+          {server ? (
+            <>
+              <div className="menu-label">{auth.me?.email}</div>
+              <button
+                className="menu-item"
+                onClick={() => {
+                  setChanging(true);
+                  setOpen(false);
+                }}
+              >
+                <KeyRound size={14} />
+                <span>Change password</span>
+              </button>
+              {auth.me?.isAdmin && (
+                <button
+                  className="menu-item"
+                  onClick={() => {
+                    nav('/admin/users');
+                    setOpen(false);
+                  }}
+                >
+                  <UserCog size={14} />
+                  <span>Users and access</span>
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              <div className="menu-label">Switch demo user</div>
+              {state.users.map((u) => (
+                <button
+                  key={u.id}
+                  className={u.id === me?.id ? 'menu-item active' : 'menu-item'}
+                  onClick={() => {
+                    dispatch({ type: 'switchUser', userId: u.id });
+                    setOpen(false);
+                  }}
+                >
+                  <Avatar initials={u.initials} />
+                  <span>{u.name}</span>
+                  <span className="muted">{u.role}</span>
+                </button>
+              ))}
+            </>
+          )}
+          {canReset && (
+            <>
+              <div className="menu-sep" />
+              <button
+                className="menu-item"
+                onClick={() => {
+                  if (confirm(server ? 'Reset the demo data for everyone? All changes made in BranchLink will be replaced by the starting fleet.' : 'Reset all demo data to the starting fleet?'))
+                    dispatch({ type: 'reset' });
+                  setOpen(false);
+                }}
+              >
+                <RotateCcw size={14} />
+                <span>Reset demo data</span>
+              </button>
+            </>
+          )}
+          {server && (
+            <>
+              <div className="menu-sep" />
+              <button className="menu-item" onClick={() => auth.signOut()}>
+                <LogOut size={14} />
+                <span>Sign out</span>
+              </button>
+            </>
+          )}
         </div>
       )}
+      {changing && (
+        <Modal title="Change password" onClose={() => setChanging(false)}>
+          <ChangePasswordForm onDone={() => setChanging(false)} />
+        </Modal>
+      )}
     </div>
+  );
+}
+
+function ChangePasswordForm({ onDone }: { onDone: () => void }) {
+  const [saved, setSaved] = useState(false);
+  if (saved)
+    return (
+      <div>
+        <p className="banner banner-green">Password changed. Other devices signed in to your account have been signed out.</p>
+        <button className="btn block" onClick={onDone} style={{ marginTop: 12 }}>
+          Done
+        </button>
+      </div>
+    );
+  return (
+    <PasswordFields
+      submitLabel="Change password"
+      onSubmit={async (current, next) => {
+        await api('/api/auth/password', { body: { current, next } });
+        setSaved(true);
+      }}
+    />
   );
 }

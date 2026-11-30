@@ -1,4 +1,4 @@
-import type { Delivery, Transfer, Asset, DataState, ExceptionStatus, Incident, Interaction, OppStage, Opportunity, OpsException, Readiness, RentalStatus } from './types';
+import type { User, Delivery, Transfer, Asset, DataState, ExceptionStatus, Incident, Interaction, OppStage, Opportunity, OpsException, Readiness, RentalStatus } from './types';
 import { readinessMeta } from '../lib/meta';
 
 // Pure, deterministic state transitions shared by the browser and the API server.
@@ -25,6 +25,7 @@ export type Action =
   | { type: 'removeDelivery'; id: string }
   | { type: 'ackAlert'; key: string }
   | { type: 'unackAlert'; key: string }
+  | { type: 'upsertUser'; user: User }
   | { type: 'switchUser'; userId: string }
   | { type: 'reset' };
 
@@ -217,6 +218,10 @@ export function reducer(state: DataState, action: Action, meta: ActionMeta): Dat
       void _drop;
       return { ...state, alertAcks: rest };
     }
+    case 'upsertUser':
+      return state.users.some((u) => u.id === action.user.id)
+        ? { ...state, users: state.users.map((u) => (u.id === action.user.id ? action.user : u)) }
+        : { ...state, users: [...state.users, action.user] };
     case 'switchUser':
       return { ...state, currentUserId: action.userId };
     case 'reset':

@@ -55,7 +55,8 @@ When it finishes it prints the address to open. Options, set in front of the com
 
 | Setting | Effect |
 | --- | --- |
-| `BASIC_AUTH_USER=ops` | Ask for a username and password before the app loads (prompts for the password). Recommended until Entra ID sign-in exists. |
+| `ADMIN_EMAIL=you@company.com ADMIN_NAME="First Last"` | First administrator. Asked for on first install if not set. |
+| `BASIC_AUTH_USER=ops` | Optional extra shared password in front of the whole site. Not needed now that the app has its own sign-in. |
 | `ENABLE_FIREWALL=yes` | Turn on ufw allowing only SSH and HTTP/HTTPS. |
 | `SERVER_NAME=branchlink.example.com` | nginx server name. |
 | `LETSENCRYPT_EMAIL=you@example.com` | With a public `SERVER_NAME`, get an HTTPS certificate. |
@@ -76,7 +77,17 @@ To update later: `./deploy/update.sh` (pulls, rebuilds, restarts; data is kept).
 - **Audit trail:** every change is in the `events` table with who made it and when. `GET /api/audit?limit=100` returns the latest.
 - **First start:** an empty database is filled with the demo fleet. "Reset demo data" in the user menu reseeds it for everyone.
 - **No server:** if the API isn't reachable (for example `npm run dev` on its own), the app falls back to demo data kept in that browser only. The sidebar shows which mode you're in.
-- **Users:** there is no sign-in yet. The user picker in the sidebar sets who changes are attributed to. Entra ID will replace this.
+- **Who made a change:** taken from the signed-in session on the server, never from the browser.
+
+## Sign-in and access
+
+- **Accounts:** email and password, created by an administrator on **Users and access** (sidebar, administrators only). Add a new person, or create a sign-in for someone already in the data. A temporary password is shown once; the person must choose their own (10+ characters) at first sign-in.
+- **First administrator:** created by `deploy/setup.sh` on first install. If everyone is ever locked out: `sudo ./deploy/create-admin.sh you@company.com "First Last"`.
+- **Administrators can:** add people, change role, branch and admin rights, reset passwords, disable accounts (signs them out immediately), and reset demo data. At least one active administrator is always kept.
+- **Security:** passwords hashed with scrypt; HttpOnly, SameSite session cookies (Secure over HTTPS), 7 days, renewed while in use; changing a password signs out other devices; repeated failed sign-ins are throttled for 15 minutes; requests that change data must carry a header only the app sends, which blocks cross-site requests. Credentials never reach the browser or the shared data.
+- **HTTPS:** on plain HTTP, passwords travel unencrypted. Keep the server on your internal network or VPN, or set `SERVER_NAME` and `LETSENCRYPT_EMAIL` for a certificate.
+- **Microsoft Entra ID:** the `accounts` table has `provider` and `external_id` columns so single sign-on can be added alongside or instead of passwords.
+- **No server:** browser-only demo mode has no sign-in and keeps the demo user picker.
 
 ### Local development with the database
 
@@ -116,7 +127,7 @@ Nothing in the confidence check or alerts commits inventory, books trucks or cha
 
 ## Planned, not built yet
 
-- **Integrations:** Microsoft Entra ID SSO and roles, Teams app and alerts, Teams Phone call pop, rental/telematics/maintenance system feeds that raise exceptions automatically.
+- **Integrations:** Microsoft Entra ID single sign-on, Teams app and alerts, Teams Phone call pop, rental/telematics/maintenance system feeds that raise exceptions automatically.
 
 ## Project layout
 

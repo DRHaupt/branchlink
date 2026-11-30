@@ -8,10 +8,12 @@
 #
 # Optional settings (environment variables):
 #   SERVER_NAME=branchlink.example.com   nginx server_name (default: any)
-#   BASIC_AUTH_USER=ops                  require a username/password in front of the app
-#   BASIC_AUTH_PASSWORD=...              (prompted for if BASIC_AUTH_USER is set without it)
+#   BASIC_AUTH_USER=ops                  extra shared password in front of the whole site (optional;
+#   BASIC_AUTH_PASSWORD=...              the app has its own sign-in)
 #   ENABLE_FIREWALL=yes                  turn on ufw allowing only SSH and HTTP/HTTPS
 #   LETSENCRYPT_EMAIL=you@example.com    with SERVER_NAME set to a public DNS name: get an HTTPS certificate
+#   ADMIN_EMAIL=you@company.com          first administrator (asked for on first install if not set)
+#   ADMIN_NAME="First Last"
 set -euo pipefail
 
 APP_NAME=branchlink
@@ -103,6 +105,23 @@ step "Installing dependencies and building (a minute or two)"
 cd "$APP_DIR"
 sudo -u "$APP_USER" -H env npm_config_cache="$APP_DIR/.npm" npm ci --no-audit --no-fund --loglevel=error
 sudo -u "$APP_USER" -H env npm_config_cache="$APP_DIR/.npm" npm run build --silent
+
+step "First administrator"
+systemctl stop "$APP_NAME" 2>/dev/null || true
+run_app() { sudo -u "$APP_USER" bash -c "set -a; . '$ENV_FILE'; set +a; cd '$APP_DIR'; node dist-server/index.cjs $*"; }
+ADMIN_RESULT=""
+if [[ $(run_app account-count) == 0 ]]; then
+  if [[ -z ${ADMIN_EMAIL:-} && -t 0 ]]; then read -r -p "Administrator email: " ADMIN_EMAIL; fi
+  if [[ -z ${ADMIN_NAME:-} && -t 0 ]]; then read -r -p "Administrator full name: " ADMIN_NAME; fi
+  if [[ -n ${ADMIN_EMAIL:-} && -n ${ADMIN_NAME:-} ]]; then
+    ADMIN_RESULT=$(run_app create-admin --email "$(printf %q "$ADMIN_EMAIL")" --name "$(printf %q "$ADMIN_NAME")")
+    echo "$ADMIN_RESULT"
+  else
+    echo "No administrator yet. Create one later with: sudo ./deploy/create-admin.sh"
+  fi
+else
+  echo "Sign-in accounts already exist; skipping."
+fi
 
 step "Installing the systemd service"
 cat >/etc/systemd/system/$APP_NAME.service <<EOF
@@ -256,13 +275,17 @@ BranchLink is running.
   Restart:   sudo systemctl restart $APP_NAME
   Settings:  $ENV_FILE
   Backups:   /var/backups/branchlink (nightly, 14 days)
-  Update:    git pull, then sudo ./deploy/setup.sh
+  Update:    ./deploy/update.sh
+  Users:     sign in as an administrator, then open Users and access
 EOF
-if [[ -z $AUTH_BLOCK ]]; then
+if [[ -n $ADMIN_RESULT ]]; then
+  printf '\n%s\n' "$ADMIN_RESULT"
+fi
+if [[ -z ${LETSENCRYPT_EMAIL:-} ]]; then
   cat <<EOF
 
-Note: there is no sign-in yet. Anyone who can reach this server can use the app.
-Keep it on your internal network or VPN, or add a password:
-  sudo BASIC_AUTH_USER=ops ./deploy/setup.sh
+Note: the site is served over plain HTTP, so passwords cross the network unencrypted.
+Keep it on your internal network or VPN, or give it a DNS name and HTTPS:
+  sudo SERVER_NAME=branchlink.yourcompany.com LETSENCRYPT_EMAIL=you@yourcompany.com ./deploy/setup.sh
 EOF
 fi
