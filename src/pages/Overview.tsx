@@ -8,7 +8,7 @@ import type { Readiness } from '../data/types';
 
 export function Overview() {
   const { state } = useStore();
-  const { branch, customer, user, asset: assetById, me } = useLookups();
+  const { branch, customer, user, asset: assetById } = useLookups();
   const nav = useNavigate();
   const [region, setRegion] = useState<'all' | 'North' | 'Central' | 'South'>('all');
 
@@ -62,7 +62,7 @@ export function Overview() {
         title="Overview"
         meta={
           <>
-            Signed in as {me.name} · {new Date().toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric' })}
+            {new Date().toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric' })}
           </>
         }
         actions={

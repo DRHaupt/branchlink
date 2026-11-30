@@ -1,0 +1,180 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ExternalLink, Flag, ShieldCheck, X } from 'lucide-react';
+import { useLookups, useStore } from '../data/store';
+import type { Asset } from '../data/types';
+import { exceptionTypeMeta, readinessMeta } from '../lib/meta';
+import { daysFromNow, fmtDate, fmtDateTime, fmtNumber, fmtShortDate, relativeDays } from '../lib/format';
+import { ExStatusPill, ReadinessPill, RentalPill } from './ui';
+import { ReadinessModal } from './ReadinessModal';
+import { ExceptionModal } from './ExceptionModal';
+
+export function AssetDrawer({ asset: a, onClose }: { asset: Asset; onClose: () => void }) {
+  const { state } = useStore();
+  const { branch, customer, category, user } = useLookups();
+  const nav = useNavigate();
+  const [modal, setModal] = useState<null | 'readiness' | 'exception'>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    bodyRef.current?.scrollTo({ top: 0 });
+  }, [a.id]);
+
+  const b = branch.get(a.branchId)!;
+  const cust = a.customerId ? customer.get(a.customerId) : undefined;
+  const exs = state.exceptions.filter((e) => e.assetId === a.id && e.status !== 'resolved');
+  const insp = daysFromNow(a.inspectionDue);
+  const serviceIn = a.nextServiceHours - a.hours;
+  const nextRes = a.reservations[0];
+
+  return (
+    <aside className="drawer" aria-label={`Asset ${a.assetNo}`}>
+      <header className="drawer-head">
+        <div className="drawer-title">
+          <span className="mono strong">{a.assetNo}</span>
+          <span className="drawer-sub">{a.type}</span>
+        </div>
+        <Link to={`/assets/${a.id}`} className="icon-btn" title="Open full record" aria-label="Open full record">
+          <ExternalLink size={15} />
+        </Link>
+        <button className="icon-btn" onClick={onClose} title="Close (Esc)" aria-label="Close">
+          <X size={16} />
+        </button>
+      </header>
+
+      <div className="drawer-body" ref={bodyRef}>
+        <div className="drawer-status">
+          <ReadinessPill value={a.readiness} />
+          <RentalPill value={a.rentalStatus} />
+        </div>
+        <p className="drawer-note">{a.readinessNote ?? readinessMeta[a.readiness].commit}</p>
+
+        <div className="drawer-actions">
+          <button className="btn primary" onClick={() => setModal('readiness')}>
+            <ShieldCheck size={14} /> Update readiness
+          </button>
+          <button className="btn" onClick={() => setModal('exception')}>
+            <Flag size={14} /> Report exception
+          </button>
+        </div>
+
+        <section className="drawer-section">
+          <h3>Location</h3>
+          <dl className="props">
+            <dt>Branch</dt>
+            <dd>
+              {b.name} <span className="mono muted">{b.code}</span>
+            </dd>
+            <dt>{a.bay ? 'Bay' : 'Site'}</dt>
+            <dd>{a.bay ? <span className="mono">{a.bay}</span> : a.location}</dd>
+            {a.homeBranchId !== a.branchId && (
+              <>
+                <dt>Home branch</dt>
+                <dd>{branch.get(a.homeBranchId)?.name}</dd>
+              </>
+            )}
+            <dt>Transfer</dt>
+            <dd>{a.transferEligible ? 'Eligible' : <span className="muted">Not eligible</span>}</dd>
+          </dl>
+        </section>
+
+        <section className="drawer-section">
+          <h3>Rental</h3>
+          <dl className="props">
+            <dt>Customer</dt>
+            <dd>{cust ? cust.name : <span className="muted">None</span>}</dd>
+            {cust && (
+              <>
+                <dt>Contract</dt>
+                <dd className="mono">{a.rentalNo}</dd>
+                <dt>Contact</dt>
+                <dd>
+                  {cust.contact}, <span className="mono">{cust.phone}</span>
+                </dd>
+              </>
+            )}
+            <dt>Returns</dt>
+            <dd className={a.expectedReturn && daysFromNow(a.expectedReturn) < 0 ? 't-red' : undefined}>
+              {a.expectedReturn ? `${fmtDate(a.expectedReturn)} (${relativeDays(a.expectedReturn).toLowerCase()})` : <span className="muted">Not on rent</span>}
+            </dd>
+            <dt>Next booking</dt>
+            <dd>
+              {nextRes ? (
+                <>
+                  {fmtShortDate(nextRes.start)} to {fmtShortDate(nextRes.end)}, {customer.get(nextRes.customerId)?.name}
+                </>
+              ) : (
+                <span className="muted">None</span>
+              )}
+            </dd>
+          </dl>
+        </section>
+
+        <section className="drawer-section">
+          <h3>Maintenance</h3>
+          <dl className="props">
+            <dt>Inspection due</dt>
+            <dd className={insp < 0 ? 't-red' : insp <= 14 ? 't-amber' : undefined}>{fmtDate(a.inspectionDue)}</dd>
+            <dt>Hour meter</dt>
+            <dd className="mono">{fmtNumber(a.hours)} h</dd>
+            <dt>Service due</dt>
+            <dd>
+              <span className="mono">{fmtNumber(a.nextServiceHours)} h</span>{' '}
+              <span className={serviceIn <= 50 ? 't-amber' : 'muted'}>in {fmtNumber(Math.max(serviceIn, 0))} h</span>
+            </dd>
+            <dt>Last service</dt>
+            <dd>{a.services[0] ? `${fmtShortDate(a.services[0].date)}, ${a.services[0].description}` : '–'}</dd>
+          </dl>
+        </section>
+
+        <section className="drawer-section">
+          <h3>Record</h3>
+          <dl className="props">
+            <dt>Serial</dt>
+            <dd className="mono">{a.serial}</dd>
+            <dt>Make, model</dt>
+            <dd>
+              {a.year} {a.make} {a.model}
+            </dd>
+            <dt>Category</dt>
+            <dd>{category.get(a.categoryId)?.name}</dd>
+          </dl>
+        </section>
+
+        {exs.length > 0 && (
+          <section className="drawer-section">
+            <h3>Open exceptions</h3>
+            <ul className="drawer-list">
+              {exs.map((e) => (
+                <li key={e.id}>
+                  <Link to={`/exceptions/${e.id}`}>
+                    <span className="mono">{e.ref}</span> {exceptionTypeMeta[e.type].label}
+                  </Link>
+                  <ExStatusPill value={e.status} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <section className="drawer-section">
+          <h3>Recent activity</h3>
+          <ul className="activity">
+            {a.activity.slice(0, 4).map((ev) => (
+              <li key={ev.id}>
+                <span>{ev.action}</span>
+                {ev.detail && <span className="muted"> – {ev.detail}</span>}
+                <div className="activity-meta">
+                  {user.get(ev.userId)?.name}, {fmtDateTime(ev.at)}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+
+      {modal === 'readiness' && <ReadinessModal asset={a} onClose={() => setModal(null)} />}
+      {modal === 'exception' && <ExceptionModal asset={a} onClose={() => setModal(null)} onCreated={(id) => nav(`/exceptions/${id}`)} />}
+    </aside>
+  );
+}

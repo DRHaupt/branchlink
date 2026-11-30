@@ -1,6 +1,6 @@
 import type { ExceptionStatus, ExceptionType, Priority, Readiness, RentalStatus } from '../data/types';
 
-export type Tone = 'green' | 'amber' | 'orange' | 'red' | 'blue' | 'gray' | 'violet';
+export type Tone = 'green' | 'amber' | 'orange' | 'red' | 'blue' | 'gray' | 'violet' | 'slate';
 
 export const readinessOrder: Readiness[] = ['ready', 'advisory', 'review', 'oos'];
 

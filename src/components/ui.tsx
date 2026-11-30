@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import type { Tone } from '../lib/meta';
 import { exceptionStatusMeta, priorityMeta, readinessMeta, rentalStatusMeta } from '../lib/meta';
@@ -15,14 +15,18 @@ export function Pill({ tone, children, dot = true }: { tone: Tone; children: Rea
 
 export function ReadinessPill({ value, short }: { value: Readiness; short?: boolean }) {
   const m = readinessMeta[value];
-  return <Pill tone={m.tone}>{short ? m.short : m.label}</Pill>;
+  return (
+    <span className={`pill pill-${m.tone} pill-r-${value}`} title={m.label}>
+      <span className="pill-dot" />
+      {short ? m.short : m.label}
+    </span>
+  );
 }
 
 export function RentalPill({ value }: { value: RentalStatus }) {
-  const m = rentalStatusMeta[value];
   return (
-    <Pill tone={m.tone} dot={false}>
-      {m.label}
+    <Pill tone="slate" dot={false}>
+      {rentalStatusMeta[value].label}
     </Pill>
   );
 }
@@ -76,14 +80,34 @@ export function Modal({
   footer?: ReactNode;
   width?: number;
 }) {
+  const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const prev = document.activeElement as HTMLElement | null;
+    if (!ref.current?.contains(document.activeElement)) ref.current?.focus();
+    const k = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onClose();
+      }
+    };
     window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
+    return () => {
+      window.removeEventListener('keydown', k);
+      prev?.focus?.();
+    };
   }, [onClose]);
   return (
     <div className="modal-backdrop" onMouseDown={onClose}>
-      <div className="modal" style={{ maxWidth: width }} onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-label={title}>
+      <div
+        ref={ref}
+        tabIndex={-1}
+        className="modal"
+        style={{ maxWidth: width }}
+        onMouseDown={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+      >
         <header className="modal-head">
           <h3>{title}</h3>
           <button className="icon-btn" onClick={onClose} aria-label="Close">

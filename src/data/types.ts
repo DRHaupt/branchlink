@@ -91,6 +91,7 @@ export interface Asset {
   homeBranchId: string;
   branchId: string; // branch currently responsible
   location: string; // yard / jobsite description
+  bay?: string; // yard bay or shop stall when on a branch lot
   rentalStatus: RentalStatus;
   readiness: Readiness;
   readinessNote?: string;

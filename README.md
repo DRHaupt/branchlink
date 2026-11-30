@@ -17,6 +17,16 @@ This is the **Phase 1 release: Asset Visibility & Readiness**.
 
 Readiness model: **Rental Ready**, **Rental Ready – Advisory**, **Maintenance Review Required**, **Out of Service**. Definitions live in `src/lib/meta.ts`.
 
+## Keyboard
+
+| Key | Action |
+| --- | --- |
+| `Ctrl/⌘ K` | Search assets, serials, bays, customers, exceptions; jump to a page |
+| `↑` `↓` (or `j` `k`) | Move through asset rows; updates the open drawer |
+| `Enter` | Open the selected asset in the side drawer |
+| `Esc` | Close the drawer, palette or dialog |
+| `/` | Focus the asset filter |
+
 ## Running locally
 
 ```bash

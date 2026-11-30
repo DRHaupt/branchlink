@@ -14,7 +14,7 @@ import type {
   User,
 } from './types';
 
-export const DATA_VERSION = 4;
+export const DATA_VERSION = 6;
 
 // Deterministic PRNG so every install starts from the same fleet.
 function mulberry32(seed: number) {
@@ -210,6 +210,10 @@ export function buildSeed(now = Date.now()): DataState {
       expectedReturn = iso(t0 + (rand() < 0.07 ? between(-4, -1) : between(1, 28)) * DAY + 16 * 3600_000);
       location = pick(jobsites);
     }
+    let bay: string | undefined;
+    if (rentalStatus === 'in_shop') bay = `SHOP-${(i % 6) + 1}`;
+    else if (rentalStatus !== 'on_rent' && rentalStatus !== 'in_transit')
+      bay = `Y${(i % 3) + 1}-${'ABCDEF'[(i * 7) % 6]}${String(((i * 13) % 24) + 1).padStart(2, '0')}`;
     if (rentalStatus === 'in_transit') {
       location = `En route to ${curBranch.name} from ${homeBranch.name}`;
     }
@@ -292,6 +296,7 @@ export function buildSeed(now = Date.now()): DataState {
       homeBranchId,
       branchId,
       location,
+      bay,
       rentalStatus,
       readiness,
       readinessNote,
@@ -363,16 +368,16 @@ export function buildSeed(now = Date.now()): DataState {
   const bn = (id: string) => branches.find((b) => b.id === id)!.name;
   let n = 1;
   const plan: OpsException[] = [];
-  plan.push(make(n++, avail[0], 'location_conflict', 'high', 'open', [[systems.rental, `${bn(avail[0].branchId)} yard`], [systems.telematics, 'Calgary North yard']], null, 3));
+  plan.push(make(n++, avail[0], 'location_conflict', 'high', 'open', [[systems.rental, `${bn(avail[0].branchId)} yard`], [systems.telematics, bn(avail[0].branchId) === 'Calgary North' ? 'Calgary yard' : 'Calgary North yard']], null, 3));
   plan.push(make(n++, onRent[2], 'missing_return', 'high', 'investigating', [[systems.rental, 'Due back 3 days ago'], [systems.telematics, `Last ping: ${onRent[2].location}`]], 'u-5', 26));
   plan.push(make(n++, shop[0], 'status_conflict', 'medium', 'open', [[systems.rental, 'Available'], [systems.maint, 'Open work order – out of service']], 'u-2', 9));
-  plan.push(make(n++, avail[3], 'hour_meter', 'low', 'open', [[systems.rental, `${avail[3].hours - 412} hrs`], [systems.telematics, `${avail[3].hours} hrs`]], null, 30));
+  plan.push(make(n++, avail[3], 'hour_meter', 'low', 'open', [[systems.rental, `${(avail[3].hours - 412).toLocaleString('en-CA')} h`], [systems.telematics, `${avail[3].hours.toLocaleString('en-CA')} h`]], null, 30));
   plan.push(make(n++, transit[0], 'location_conflict', 'medium', 'investigating', [[systems.rental, bn(transit[0].homeBranchId)], [systems.yard, `${bn(transit[0].branchId)} – counted on lot`]], 'u-7', 14));
   plan.push(make(n++, avail[6], 'inspection_overdue', 'high', 'open', [[systems.maint, 'Annual inspection expired'], [systems.rental, 'Marked rental ready']], 'u-6', 5));
   plan.push(make(n++, onRent[7], 'status_conflict', 'low', 'resolved', [[systems.rental, 'On rent'], [systems.yard, 'Counted on lot']], 'u-4', 70));
   plan.push(make(n++, avail[9], 'location_conflict', 'medium', 'open', [[systems.rental, `${bn(avail[9].branchId)} yard`], [systems.yard, 'Not found on lot']], null, 50));
   plan.push(make(n++, shop[1] ?? avail[11], 'status_conflict', 'medium', 'investigating', [[systems.maint, 'Repair complete'], [systems.rental, 'In shop']], 'u-9', 20));
-  plan.push(make(n++, onRent[11], 'hour_meter', 'low', 'resolved', [[systems.rental, `${onRent[11].hours - 96} hrs`], [systems.telematics, `${onRent[11].hours} hrs`]], 'u-10', 120));
+  plan.push(make(n++, onRent[11], 'hour_meter', 'low', 'resolved', [[systems.rental, `${(onRent[11].hours - 96).toLocaleString('en-CA')} h`], [systems.telematics, `${onRent[11].hours.toLocaleString('en-CA')} h`]], 'u-10', 120));
   exceptions.push(...plan);
 
   return {

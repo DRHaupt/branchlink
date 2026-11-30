@@ -118,12 +118,14 @@ export function Exceptions() {
                         <span className="muted">{a?.type}</span>
                       </div>
                     </td>
-                    <td className="conflict-cell">
-                      {e.sources.map((s, i) => (
-                        <span key={i}>
-                          <span className="muted">{s.system}:</span> {s.value}
-                        </span>
-                      ))}
+                    <td>
+                      <div className="conflict-cell">
+                        {e.sources.map((s, i) => (
+                          <span key={i}>
+                            <span className="muted">{s.system}:</span> {s.value}
+                          </span>
+                        ))}
+                      </div>
                     </td>
                     <td className="nowrap">{branch.get(e.branchId)?.name}</td>
                     <td className="nowrap">
