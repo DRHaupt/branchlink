@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ExternalLink, Flag, ShieldCheck, X } from 'lucide-react';
+import { ArrowLeftRight, ExternalLink, Flag, ShieldCheck, X } from 'lucide-react';
 import { useLookups, useStore } from '../data/store';
 import type { Asset } from '../data/types';
 import { exceptionTypeMeta, readinessMeta } from '../lib/meta';
@@ -8,12 +8,13 @@ import { daysFromNow, fmtDate, fmtDateTime, fmtNumber, fmtShortDate, relativeDay
 import { ExStatusPill, ReadinessPill, RentalPill } from './ui';
 import { ReadinessModal } from './ReadinessModal';
 import { ExceptionModal } from './ExceptionModal';
+import { TransferModal } from './TransferModal';
 
 export function AssetDrawer({ asset: a, onClose }: { asset: Asset; onClose: () => void }) {
   const { state } = useStore();
   const { branch, customer, category, user, rentalsByAsset } = useLookups();
   const nav = useNavigate();
-  const [modal, setModal] = useState<null | 'readiness' | 'exception'>(null);
+  const [modal, setModal] = useState<null | 'readiness' | 'exception' | 'transfer'>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -59,6 +60,11 @@ export function AssetDrawer({ asset: a, onClose }: { asset: Asset; onClose: () =
           <button className="btn" onClick={() => setModal('exception')}>
             <Flag size={14} /> Report exception
           </button>
+          {a.transferEligible && a.rentalStatus === 'available' && (
+            <button className="btn" onClick={() => setModal('transfer')} title="Request transfer">
+              <ArrowLeftRight size={14} /> Transfer
+            </button>
+          )}
         </div>
 
         <section className="drawer-section">
@@ -198,6 +204,7 @@ export function AssetDrawer({ asset: a, onClose }: { asset: Asset; onClose: () =
       </div>
 
       {modal === 'readiness' && <ReadinessModal asset={a} onClose={() => setModal(null)} />}
+      {modal === 'transfer' && <TransferModal asset={a} onClose={() => setModal(null)} onCreated={(id) => nav(`/transfers?transfer=${id}`)} />}
       {modal === 'exception' && <ExceptionModal asset={a} onClose={() => setModal(null)} onCreated={(id) => nav(`/exceptions/${id}`)} />}
     </aside>
   );

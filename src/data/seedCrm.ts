@@ -130,6 +130,21 @@ export function buildCrm(
     };
   });
 
+  // Extra near-term bookings so the next week has realistic dispatch demand.
+  for (const a of base.assets) {
+    if (a.rentalStatus !== 'available' || a.reservations.length || (a.readiness !== 'ready' && a.readiness !== 'advisory')) continue;
+    if (rand() > 0.5) continue;
+    const start = t0 + between(0, 6) * DAY + between(0, 2) * 3600_000;
+    a.reservations.push({
+      id: `res-x-${a.id}`,
+      customerId: pick(customers).id,
+      start: iso(start),
+      end: iso(start + between(3, 21) * DAY),
+      jobsite: pick(jobsites),
+    });
+    if (start < t0 + 3 * DAY) a.rentalStatus = 'reserved';
+  }
+
   // ---- Rentals ----
   const rentals: Rental[] = [];
   let contract = 238400;

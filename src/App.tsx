@@ -11,6 +11,9 @@ import { Standards } from './pages/Standards';
 import { Customers } from './pages/Customers';
 import { CustomerDetail } from './pages/CustomerDetail';
 import { Rentals } from './pages/Rentals';
+import { Dispatch } from './pages/Dispatch';
+import { Transfers } from './pages/Transfers';
+import { Alerts } from './pages/Alerts';
 
 export function App() {
   return (
@@ -27,6 +30,9 @@ export function App() {
             <Route path="customers" element={<Customers />} />
             <Route path="customers/:id" element={<CustomerDetail />} />
             <Route path="rentals" element={<Rentals />} />
+            <Route path="dispatch" element={<Dispatch />} />
+            <Route path="transfers" element={<Transfers />} />
+            <Route path="alerts" element={<Alerts />} />
             <Route path="field" element={<Field />} />
             <Route path="standards" element={<Standards />} />
             <Route path="*" element={<Navigate to="/" replace />} />

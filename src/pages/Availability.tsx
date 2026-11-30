@@ -1,8 +1,11 @@
-import { useMemo } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Check, Minus } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { ArrowLeftRight, Check, Minus, X } from 'lucide-react';
 import { useLookups, useStore } from '../data/store';
 import { Card, PageHeader, ReadinessPill, RentalPill } from '../components/ui';
+import { ConfidencePill, DeliverySummary, FactorList } from '../components/Confidence';
+import { TransferModal } from '../components/TransferModal';
+import { checkDelivery, fmtHours, type DeliveryCheck } from '../lib/confidence';
 import { fmtShortDate } from '../lib/format';
 import type { Asset } from '../data/types';
 
@@ -32,7 +35,6 @@ function evaluate(a: Asset, from: number, to: number): { ok: boolean; reason: st
 export function Availability() {
   const { state } = useStore();
   const { branch } = useLookups();
-  const nav = useNavigate();
   const [params, setParams] = useSearchParams();
 
   const allTypes = useMemo(() => state.categories.flatMap((c) => c.types.map((t) => ({ cat: c, type: t }))), [state.categories]);
@@ -64,6 +66,15 @@ export function Availability() {
         }),
     [state.assets, type, fromT, toT, deliverTo],
   );
+
+  const [checkId, setCheckId] = useState<string | null>(null);
+  const checks = useMemo(() => {
+    const ctx = { branches: state.branches, trucks: state.trucks, deliveries: state.deliveries, transfers: state.transfers, exceptions: state.exceptions };
+    const m = new Map<string, DeliveryCheck>();
+    for (const { a } of units) m.set(a.id, checkDelivery(a, deliverTo, from, to, ctx));
+    return m;
+  }, [units, deliverTo, from, to, state.branches, state.trucks, state.deliveries, state.transfers, state.exceptions]);
+  const checkAsset = checkId ? state.assets.find((a) => a.id === checkId) : undefined;
 
   const byBranch = state.branches.map((b) => {
     const list = units.filter((u) => u.a.branchId === b.id);
@@ -165,15 +176,15 @@ export function Availability() {
               <tr>
                 <th>Asset</th>
                 <th>Branch</th>
-                <th>Status</th>
                 <th>Readiness</th>
                 <th>For window</th>
-                <th>Transfer</th>
+                <th>Delivery window</th>
+                <th>Confidence</th>
               </tr>
             </thead>
             <tbody>
               {units.map(({ a, ev }) => (
-                <tr key={a.id} className={ev.ok ? 'clickable' : 'clickable row-dim'} onClick={() => nav(`/assets/${a.id}`)}>
+                <tr key={a.id} className={ev.ok ? 'clickable' : 'clickable row-dim'} onClick={() => setCheckId(a.id)}>
                   <td>
                     <div className="cell-2">
                       <span className="mono strong">{a.assetNo}</span>
@@ -184,9 +195,6 @@ export function Availability() {
                   </td>
                   <td className="nowrap">{branch.get(a.branchId)?.name}</td>
                   <td>
-                    <RentalPill value={a.rentalStatus} />
-                  </td>
-                  <td>
                     <ReadinessPill value={a.readiness} short />
                   </td>
                   <td>
@@ -196,8 +204,16 @@ export function Availability() {
                     </span>
                   </td>
                   <td className="nowrap">
-                    {a.branchId === deliverTo ? <span className="muted">Local</span> : a.transferEligible ? 'Eligible' : <span className="muted">No</span>}
+                    {checks.get(a.id)?.window ? (
+                      <>
+                        {fmtShortDate(checks.get(a.id)!.window!.date + 'T12:00')}{' '}
+                        <span className="muted">{fmtHours(checks.get(a.id)!.window!.startHour, checks.get(a.id)!.window!.endHour)}</span>
+                      </>
+                    ) : (
+                      <span className="faint">–</span>
+                    )}
                   </td>
+                  <td>{checks.get(a.id) && <ConfidencePill value={checks.get(a.id)!.confidence} />}</td>
                 </tr>
               ))}
               {units.length === 0 && (
@@ -211,6 +227,76 @@ export function Availability() {
           </table>
         </Card>
       </div>
+      {checkAsset && checks.get(checkAsset.id) && (
+        <CheckDrawer asset={checkAsset} check={checks.get(checkAsset.id)!} destBranchId={deliverTo} neededBy={from} onClose={() => setCheckId(null)} />
+      )}
+    </>
+  );
+}
+
+function CheckDrawer({
+  asset: a,
+  check,
+  destBranchId,
+  neededBy,
+  onClose,
+}: {
+  asset: Asset;
+  check: DeliveryCheck;
+  destBranchId: string;
+  neededBy: string;
+  onClose: () => void;
+}) {
+  const { branch } = useLookups();
+  const [requesting, setRequesting] = useState(false);
+  const transferFactor = check.factors.find((f) => f.key === 'transfer');
+  const canRequest = a.branchId !== destBranchId && a.transferEligible && transferFactor?.status === 'warn' && !transferFactor.detail.startsWith('TR-');
+
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('.modal-backdrop, .palette-backdrop') && onClose();
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [onClose]);
+
+  return (
+    <>
+      <div className="drawer-scrim" onClick={onClose} />
+      <aside className="drawer floating" aria-label={`Delivery check ${a.assetNo}`}>
+        <header className="drawer-head">
+          <div className="drawer-title">
+            <span className="mono strong">{a.assetNo}</span>
+            <span className="drawer-sub">Delivery to {branch.get(destBranchId)?.name}</span>
+          </div>
+          <button className="icon-btn" onClick={onClose} aria-label="Close">
+            <X size={16} />
+          </button>
+        </header>
+        <div className="drawer-body">
+          <div className="drawer-status">
+            <ReadinessPill value={a.readiness} short />
+            <RentalPill value={a.rentalStatus} />
+          </div>
+          <div className="drawer-actions">
+            {canRequest && (
+              <button className="btn primary" onClick={() => setRequesting(true)}>
+                <ArrowLeftRight size={14} /> Request transfer
+              </button>
+            )}
+            <Link to={`/assets?asset=${a.id}`} className="btn">
+              Open asset
+            </Link>
+          </div>
+          <section className="drawer-section">
+            <h3>Delivery check</h3>
+            <DeliverySummary check={check} />
+            <FactorList factors={check.factors} />
+            <p className="muted small" style={{ marginTop: 12 }}>
+              A recommendation from current data. Booking the delivery and committing the unit stay with dispatch and the branch.
+            </p>
+          </section>
+        </div>
+      </aside>
+      {requesting && <TransferModal asset={a} toBranchId={destBranchId} neededBy={neededBy} onClose={() => setRequesting(false)} />}
     </>
   );
 }

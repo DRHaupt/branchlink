@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, BookOpen, Boxes, CornerDownLeft, FileText, LayoutGrid, Network, ScanLine, Search, Users } from 'lucide-react';
+import { AlertTriangle, ArrowLeftRight, Bell, BookOpen, Truck, Boxes, CornerDownLeft, FileText, LayoutGrid, Network, ScanLine, Search, Users } from 'lucide-react';
 import { useLookups, useStore } from '../data/store';
 import { ReadinessPill } from './ui';
 import { exceptionTypeMeta } from '../lib/meta';
@@ -20,6 +20,9 @@ const pages: Extract<Item, { kind: 'page' }>[] = [
   { kind: 'page', id: 'p-field', label: 'Field check', to: '/field', icon: ScanLine },
   { kind: 'page', id: 'p-cust', label: 'Customers', to: '/customers', icon: Users },
   { kind: 'page', id: 'p-rent', label: 'Rentals', to: '/rentals', icon: FileText },
+  { kind: 'page', id: 'p-disp', label: 'Dispatch', to: '/dispatch', icon: Truck },
+  { kind: 'page', id: 'p-tr', label: 'Transfers', to: '/transfers', icon: ArrowLeftRight },
+  { kind: 'page', id: 'p-al', label: 'Alerts', to: '/alerts', icon: Bell },
   { kind: 'page', id: 'p-std', label: 'Data standards', to: '/standards', icon: BookOpen },
 ];
 
@@ -81,8 +84,12 @@ function Palette({ onClose }: { onClose: () => void }) {
         primary: r.rentalNo,
         secondary: `${customer.get(r.customerId)?.name ?? ''}, ${asset.get(r.assetId)?.assetNo ?? ''}`,
       }));
-    return [...custHits, ...assetHits, ...contractHits, ...exHits, ...pageHits];
-  }, [q, state.assets, state.exceptions, state.customers, state.rentals, customer, branch, asset]);
+    const trHits: Item[] = state.transfers
+      .filter((t) => t.ref.toLowerCase().includes(s))
+      .slice(0, 4)
+      .map((t) => ({ kind: 'contract', id: t.id, to: `/transfers?view=all&transfer=${t.id}`, primary: t.ref, secondary: `Transfer of ${asset.get(t.assetId)?.assetNo ?? ''}` }));
+    return [...custHits, ...assetHits, ...contractHits, ...trHits, ...exHits, ...pageHits];
+  }, [q, state.assets, state.exceptions, state.customers, state.rentals, state.transfers, customer, branch, asset]);
 
   useEffect(() => {
     listRef.current?.querySelector<HTMLElement>('[data-active="true"]')?.scrollIntoView({ block: 'nearest' });

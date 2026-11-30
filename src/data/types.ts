@@ -231,6 +231,74 @@ export interface OpsException {
   events: ExceptionEvent[];
 }
 
+export type TruckKind = 'Lowbed' | 'Flatdeck' | 'Tilt deck' | 'Service truck';
+
+export interface Truck {
+  id: string;
+  unit: string; // e.g. T-14
+  kind: TruckKind;
+  branchId: string;
+  driver: string;
+  /** Delivery or pickup jobs it can run in a day. */
+  slots: number;
+}
+
+export type DeliveryKind = 'delivery' | 'pickup';
+export type DeliveryStatus = 'scheduled' | 'en_route' | 'completed' | 'failed';
+
+export interface Delivery {
+  id: string;
+  ref: string;
+  kind: DeliveryKind;
+  rentalId: string;
+  assetId: string;
+  customerId: string;
+  branchId: string;
+  jobsite: string;
+  date: string; // YYYY-MM-DD
+  startHour: number;
+  endHour: number;
+  truckId: string;
+  status: DeliveryStatus;
+  note?: string;
+  scheduledBy: string;
+  scheduledAt: string;
+}
+
+export type TransferStatus = 'requested' | 'approved' | 'rejected' | 'in_transit' | 'received' | 'cancelled';
+
+export interface TransferEvent {
+  id: string;
+  at: string;
+  userId: string | null;
+  text: string;
+}
+
+export interface Transfer {
+  id: string;
+  ref: string;
+  assetId: string;
+  fromBranchId: string;
+  toBranchId: string;
+  rentalId?: string;
+  reason: string;
+  neededBy: string;
+  requestedBy: string;
+  requestedAt: string;
+  status: TransferStatus;
+  approvedBy?: string;
+  driver?: string;
+  departedAt?: string;
+  eta?: string;
+  receivedAt?: string;
+  events: TransferEvent[];
+}
+
+export interface AlertAck {
+  by: string;
+  at: string;
+}
+
 export interface DataState {
   version: number;
   currentUserId: string;
@@ -244,4 +312,8 @@ export interface DataState {
   incidents: Incident[];
   interactions: Interaction[];
   opportunities: Opportunity[];
+  trucks: Truck[];
+  deliveries: Delivery[];
+  transfers: Transfer[];
+  alertAcks: Record<string, AlertAck>;
 }

@@ -11,13 +11,16 @@ import {
   RotateCcw,
   ScanLine,
   Search,
+  ArrowLeftRight,
+  Bell,
   FileText,
   Truck,
   Users,
 } from 'lucide-react';
-import { useLookups, useStore } from '../data/store';
+import { useAlerts, useLookups, useStore } from '../data/store';
 import { Avatar } from './ui';
 import { CommandPalette } from './CommandPalette';
+import { AlertBell } from './AlertBell';
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
@@ -41,6 +44,9 @@ export function Layout() {
 
   let openExceptions = 0;
   for (const e of state.exceptions) if (e.status !== 'resolved') openExceptions++;
+  const alertCount = useAlerts().open.length;
+  let pendingTransfers = 0;
+  for (const t of state.transfers) if (t.status === 'requested') pendingTransfers++;
   let overdue = 0;
   const now = Date.now();
   for (const r of state.rentals) if (r.status === 'active' && new Date(r.end).getTime() < now) overdue++;
@@ -66,13 +72,12 @@ export function Layout() {
           <NavItem to="/customers" icon={Users} label="Customers" />
           <NavItem to="/rentals" icon={FileText} label="Rentals" count={overdue} />
           <div className="nav-gap" />
-          <NavItem to="/standards" icon={BookOpen} label="Data standards" />
+          <div className="nav-group">Logistics</div>
+          <NavItem to="/dispatch" icon={Truck} label="Dispatch" />
+          <NavItem to="/transfers" icon={ArrowLeftRight} label="Transfers" count={pendingTransfers} />
+          <NavItem to="/alerts" icon={Bell} label="Alerts" count={alertCount} />
           <div className="nav-gap" />
-          <div className="nav-group">Planned</div>
-          <span className="nav-item disabled" title="Phase 3">
-            <Truck size={15} strokeWidth={1.75} />
-            <span>Dispatch</span>
-          </span>
+          <NavItem to="/standards" icon={BookOpen} label="Data standards" />
         </nav>
         <div className="side-foot">
           <UserMenu />
@@ -89,6 +94,9 @@ export function Layout() {
             <span>Search assets, customers, contracts</span>
             <kbd>{isMac ? '⌘' : 'Ctrl'} K</kbd>
           </button>
+          <div className="topbar-right">
+            <AlertBell />
+          </div>
         </header>
         <main className="content">
           <Outlet />

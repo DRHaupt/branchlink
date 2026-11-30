@@ -51,9 +51,19 @@ All reads and writes go through `src/data/store.tsx` (a reducer with typed actio
 | **Rentals** | Every contract, with views for out on rent, due in 7 days, overdue, reserved and recently returned. The drawer shows the equipment lifecycle: reserved, out on rent, returned, post-rental inspection, maintenance, back in fleet. |
 | **Links** | Asset records, the asset drawer and Ctrl/⌘ K all link through to the customer and contract. |
 
+## Phase 3: Dispatch and logistics
+
+| Area | What it does |
+| --- | --- |
+| **Dispatch** | Day board per branch: trucks as lanes, deliveries and pickups as blocks on a 06:00–18:00 timeline, with load per day across the week. A queue lists contracts that still need a truck, each with a suggested truck and window. Booking, rescheduling, en route, completed and failed are all manual. |
+| **Delivery confidence** | Rule-based check for a unit, destination and date. It returns a delivery window and High, Medium, Low or Not deliverable, with every factor shown: readiness, availability, inspection, transfer needed, truck capacity and data freshness. Logic in `src/lib/confidence.ts`. Shown in Availability, the dispatch queue and the scheduling dialog. |
+| **Transfers** | Request, approve or reject, mark departed (driver, ETA), mark received. The sending branch is responsible until receipt; receiving moves the asset to the new branch and logs it. |
+| **Alerts** | Early warnings derived from live data: out-of-service units with bookings, failed inspections, deliveries at risk, transfers past ETA or stuck, uncertain locations, late returns blocking the next booking. Bell in the top bar and an Alerts page; people acknowledge them. Logic in `src/lib/alerts.ts`. |
+
+Nothing in the confidence check or alerts commits inventory, books trucks or changes records on its own.
+
 ## Planned, not built yet
 
-- **Phase 3 – Dispatch & logistics:** transfer requests and approvals, delivery windows, early warnings.
 - **Integrations:** Microsoft Entra ID SSO and roles, Teams app and alerts, Teams Phone call pop, rental/telematics/maintenance system feeds that raise exceptions automatically.
 
 ## Project layout

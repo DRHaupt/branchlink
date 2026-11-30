@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, type ReactNode } from 'react';
 import { buildSeed, DATA_VERSION } from './seed';
-import type { Asset, DataState, ExceptionStatus, Incident, Interaction, OppStage, Opportunity, OpsException, Readiness, Rental, RentalStatus } from './types';
+import type { Delivery, Transfer, Asset, DataState, ExceptionStatus, Incident, Interaction, OppStage, Opportunity, OpsException, Readiness, Rental, RentalStatus } from './types';
 import { readinessMeta } from '../lib/meta';
+import { deriveAlerts } from '../lib/alerts';
 
 const STORAGE_KEY = 'branchlink.data';
 
@@ -20,6 +21,13 @@ type Action =
   | { type: 'closeIncident'; id: string; resolution: string }
   | { type: 'reopenIncident'; id: string }
   | { type: 'assignIncident'; id: string; ownerId: string | null }
+  | { type: 'requestTransfer'; transfer: Transfer }
+  | { type: 'transferAction'; id: string; action: 'approve' | 'reject' | 'depart' | 'receive' | 'cancel'; note?: string; driver?: string; eta?: string }
+  | { type: 'scheduleDelivery'; delivery: Delivery }
+  | { type: 'updateDelivery'; id: string; patch: Partial<Delivery> }
+  | { type: 'removeDelivery'; id: string }
+  | { type: 'ackAlert'; key: string }
+  | { type: 'unackAlert'; key: string }
   | { type: 'switchUser'; userId: string }
   | { type: 'reset' };
 
@@ -139,6 +147,66 @@ function reducer(state: DataState, action: Action): DataState {
       };
     case 'assignIncident':
       return { ...state, incidents: state.incidents.map((i) => (i.id === action.id ? { ...i, ownerId: action.ownerId } : i)) };
+    case 'requestTransfer':
+      return { ...state, transfers: [action.transfer, ...state.transfers] };
+    case 'transferAction': {
+      const t = state.transfers.find((x) => x.id === action.id);
+      if (!t) return state;
+      const to = state.branches.find((b) => b.id === t.toBranchId)!;
+      const from = state.branches.find((b) => b.id === t.fromBranchId)!;
+      const label = { approve: 'Approved', reject: 'Rejected', depart: 'Departed', receive: 'Received', cancel: 'Cancelled' }[action.action];
+      const status = ({ approve: 'approved', reject: 'rejected', depart: 'in_transit', receive: 'received', cancel: 'cancelled' } as const)[action.action];
+      const next: Transfer = {
+        ...t,
+        status,
+        approvedBy: action.action === 'approve' ? me : t.approvedBy,
+        driver: action.driver ?? t.driver,
+        departedAt: action.action === 'depart' ? now : t.departedAt,
+        eta: action.eta ?? t.eta,
+        receivedAt: action.action === 'receive' ? now : t.receivedAt,
+        events: [...t.events, { id: uid('tev'), at: now, userId: me, text: action.note ? `${label} – ${action.note}` : label }],
+      };
+      let assets = state.assets;
+      if (action.action === 'depart' || action.action === 'receive') {
+        assets = state.assets.map((a) => {
+          if (a.id !== t.assetId) return a;
+          const moving = action.action === 'depart';
+          return {
+            ...a,
+            branchId: t.toBranchId,
+            rentalStatus: moving ? 'in_transit' : 'available',
+            location: moving ? `En route to ${to.name} from ${from.name}` : `${to.name} yard`,
+            bay: moving ? undefined : 'Y1-A01',
+            transferEligible: moving ? a.transferEligible : false,
+            dataUpdatedAt: now,
+            activity: [
+              {
+                id: uid('ac'),
+                at: now,
+                userId: me,
+                action: moving ? `Departed on ${t.ref}` : `Received at ${to.name} on ${t.ref}`,
+                detail: moving ? `${from.name} to ${to.name}${action.driver ? `, driver ${action.driver}` : ''}` : `Responsibility moved from ${from.name} to ${to.name}`,
+              },
+              ...a.activity,
+            ],
+          };
+        });
+      }
+      return { ...state, assets, transfers: state.transfers.map((x) => (x.id === t.id ? next : x)) };
+    }
+    case 'scheduleDelivery':
+      return { ...state, deliveries: [...state.deliveries.filter((d) => d.id !== action.delivery.id), action.delivery] };
+    case 'updateDelivery':
+      return { ...state, deliveries: state.deliveries.map((d) => (d.id === action.id ? { ...d, ...action.patch } : d)) };
+    case 'removeDelivery':
+      return { ...state, deliveries: state.deliveries.filter((d) => d.id !== action.id) };
+    case 'ackAlert':
+      return { ...state, alertAcks: { ...state.alertAcks, [action.key]: { by: me, at: now } } };
+    case 'unackAlert': {
+      const { [action.key]: _drop, ...rest } = state.alertAcks;
+      void _drop;
+      return { ...state, alertAcks: rest };
+    }
     case 'switchUser':
       return { ...state, currentUserId: action.userId };
     case 'reset':
@@ -207,6 +275,17 @@ export function useLookups() {
     const byStartDesc = (x: Rental, y: Rental) => y.start.localeCompare(x.start);
     rentalsByCustomer.forEach((l) => l.sort(byStartDesc));
     rentalsByAsset.forEach((l) => l.sort(byStartDesc));
-    return { branch, user, customer, category, asset, rental, rentalsByCustomer, rentalsByAsset, me: user.get(state.currentUserId)! };
+    const truck = new Map(state.trucks.map((t) => [t.id, t]));
+    return { branch, user, customer, category, asset, rental, truck, rentalsByCustomer, rentalsByAsset, me: user.get(state.currentUserId)! };
+  }, [state]);
+}
+
+/** Early warnings derived from current state, plus which are acknowledged. */
+export function useAlerts() {
+  const { state } = useStore();
+  return useMemo(() => {
+    const all = deriveAlerts(state);
+    const open = all.filter((a) => !state.alertAcks[a.key]);
+    return { all, open, acks: state.alertAcks };
   }, [state]);
 }
