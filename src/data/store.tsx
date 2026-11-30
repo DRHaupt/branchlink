@@ -1,220 +1,18 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { buildSeed, DATA_VERSION } from './seed';
-import type { Delivery, Transfer, Asset, DataState, ExceptionStatus, Incident, Interaction, OppStage, Opportunity, OpsException, Readiness, Rental, RentalStatus } from './types';
-import { readinessMeta } from '../lib/meta';
+import type { DataState, Rental } from './types';
 import { deriveAlerts } from '../lib/alerts';
+import { LOCAL_ACTIONS, reducer, type Action, type ActionMeta } from './reducer';
+
+export type { Action } from './reducer';
 
 const STORAGE_KEY = 'branchlink.data';
+const USER_KEY = 'branchlink.user';
 
-type Action =
-  | { type: 'setReadiness'; assetId: string; readiness: Readiness; note: string }
-  | { type: 'setTransferEligible'; assetId: string; value: boolean }
-  | { type: 'addAssetNote'; assetId: string; note: string }
-  | { type: 'createException'; exception: OpsException }
-  | { type: 'assignException'; id: string; ownerId: string | null }
-  | { type: 'setExceptionStatus'; id: string; status: ExceptionStatus; resolution?: string }
-  | { type: 'commentException'; id: string; text: string }
-  | { type: 'logInteraction'; interaction: Interaction }
-  | { type: 'addOpportunity'; opportunity: Opportunity }
-  | { type: 'setOppStage'; id: string; stage: OppStage }
-  | { type: 'addIncident'; incident: Incident }
-  | { type: 'closeIncident'; id: string; resolution: string }
-  | { type: 'reopenIncident'; id: string }
-  | { type: 'assignIncident'; id: string; ownerId: string | null }
-  | { type: 'requestTransfer'; transfer: Transfer }
-  | { type: 'transferAction'; id: string; action: 'approve' | 'reject' | 'depart' | 'receive' | 'cancel'; note?: string; driver?: string; eta?: string }
-  | { type: 'scheduleDelivery'; delivery: Delivery }
-  | { type: 'updateDelivery'; id: string; patch: Partial<Delivery> }
-  | { type: 'removeDelivery'; id: string }
-  | { type: 'ackAlert'; key: string }
-  | { type: 'unackAlert'; key: string }
-  | { type: 'switchUser'; userId: string }
-  | { type: 'reset' };
+/** 'server': shared data from the API. 'local': demo data kept in this browser only. */
+export type SyncMode = 'loading' | 'server' | 'local';
 
-let seq = 0;
-const uid = (p: string) => `${p}-${Date.now().toString(36)}${(seq++).toString(36)}`;
-
-function updateAsset(state: DataState, id: string, fn: (a: Asset) => Asset): DataState {
-  return { ...state, assets: state.assets.map((a) => (a.id === id ? fn(a) : a)) };
-}
-
-function updateException(state: DataState, id: string, fn: (e: OpsException) => OpsException): DataState {
-  return {
-    ...state,
-    exceptions: state.exceptions.map((e) => (e.id === id ? { ...fn(e), updatedAt: new Date().toISOString() } : e)),
-  };
-}
-
-function reducer(state: DataState, action: Action): DataState {
-  const now = new Date().toISOString();
-  const me = state.currentUserId;
-  switch (action.type) {
-    case 'setReadiness':
-      return updateAsset(state, action.assetId, (a) => {
-        let rentalStatus: RentalStatus = a.rentalStatus;
-        if (action.readiness === 'oos' && a.rentalStatus === 'available') rentalStatus = 'in_shop';
-        if (action.readiness !== 'oos' && action.readiness !== 'review' && a.rentalStatus === 'in_shop') rentalStatus = 'available';
-        return {
-          ...a,
-          readiness: action.readiness,
-          readinessNote: action.note || undefined,
-          rentalStatus,
-          transferEligible: action.readiness === 'oos' ? false : a.transferEligible,
-          dataUpdatedAt: now,
-          activity: [
-            {
-              id: uid('ac'),
-              at: now,
-              userId: me,
-              action: `Readiness set to ${readinessMeta[action.readiness].label}`,
-              detail: action.note || undefined,
-            },
-            ...a.activity,
-          ],
-        };
-      });
-    case 'setTransferEligible':
-      return updateAsset(state, action.assetId, (a) => ({
-        ...a,
-        transferEligible: action.value,
-        activity: [
-          { id: uid('ac'), at: now, userId: me, action: action.value ? 'Marked transfer eligible' : 'Removed transfer eligibility' },
-          ...a.activity,
-        ],
-      }));
-    case 'addAssetNote':
-      return updateAsset(state, action.assetId, (a) => ({
-        ...a,
-        activity: [{ id: uid('ac'), at: now, userId: me, action: 'Note added', detail: action.note }, ...a.activity],
-      }));
-    case 'createException':
-      return { ...state, exceptions: [action.exception, ...state.exceptions] };
-    case 'assignException': {
-      const owner = state.users.find((u) => u.id === action.ownerId);
-      return updateException(state, action.id, (e) => ({
-        ...e,
-        ownerId: action.ownerId,
-        events: [
-          ...e.events,
-          { id: uid('ev'), at: now, userId: me, kind: 'assigned', text: owner ? `Assigned to ${owner.name}` : 'Unassigned' },
-        ],
-      }));
-    }
-    case 'setExceptionStatus':
-      return updateException(state, action.id, (e) => ({
-        ...e,
-        status: action.status,
-        resolution: action.status === 'resolved' ? action.resolution : undefined,
-        events: [
-          ...e.events,
-          {
-            id: uid('ev'),
-            at: now,
-            userId: me,
-            kind: 'status',
-            text:
-              action.status === 'resolved'
-                ? `Resolved${action.resolution ? ` – ${action.resolution}` : ''}`
-                : `Status changed to ${action.status === 'open' ? 'Open' : 'Investigating'}`,
-          },
-        ],
-      }));
-    case 'commentException':
-      return updateException(state, action.id, (e) => ({
-        ...e,
-        events: [...e.events, { id: uid('ev'), at: now, userId: me, kind: 'comment', text: action.text }],
-      }));
-    case 'logInteraction':
-      return { ...state, interactions: [action.interaction, ...state.interactions] };
-    case 'addOpportunity':
-      return { ...state, opportunities: [action.opportunity, ...state.opportunities] };
-    case 'setOppStage':
-      return {
-        ...state,
-        opportunities: state.opportunities.map((o) => (o.id === action.id ? { ...o, stage: action.stage, updatedAt: now } : o)),
-      };
-    case 'addIncident':
-      return { ...state, incidents: [action.incident, ...state.incidents] };
-    case 'closeIncident':
-      return {
-        ...state,
-        incidents: state.incidents.map((i) => (i.id === action.id ? { ...i, status: 'closed', closedAt: now, resolution: action.resolution } : i)),
-      };
-    case 'reopenIncident':
-      return {
-        ...state,
-        incidents: state.incidents.map((i) => (i.id === action.id ? { ...i, status: 'open', closedAt: undefined, resolution: undefined } : i)),
-      };
-    case 'assignIncident':
-      return { ...state, incidents: state.incidents.map((i) => (i.id === action.id ? { ...i, ownerId: action.ownerId } : i)) };
-    case 'requestTransfer':
-      return { ...state, transfers: [action.transfer, ...state.transfers] };
-    case 'transferAction': {
-      const t = state.transfers.find((x) => x.id === action.id);
-      if (!t) return state;
-      const to = state.branches.find((b) => b.id === t.toBranchId)!;
-      const from = state.branches.find((b) => b.id === t.fromBranchId)!;
-      const label = { approve: 'Approved', reject: 'Rejected', depart: 'Departed', receive: 'Received', cancel: 'Cancelled' }[action.action];
-      const status = ({ approve: 'approved', reject: 'rejected', depart: 'in_transit', receive: 'received', cancel: 'cancelled' } as const)[action.action];
-      const next: Transfer = {
-        ...t,
-        status,
-        approvedBy: action.action === 'approve' ? me : t.approvedBy,
-        driver: action.driver ?? t.driver,
-        departedAt: action.action === 'depart' ? now : t.departedAt,
-        eta: action.eta ?? t.eta,
-        receivedAt: action.action === 'receive' ? now : t.receivedAt,
-        events: [...t.events, { id: uid('tev'), at: now, userId: me, text: action.note ? `${label} – ${action.note}` : label }],
-      };
-      let assets = state.assets;
-      if (action.action === 'depart' || action.action === 'receive') {
-        assets = state.assets.map((a) => {
-          if (a.id !== t.assetId) return a;
-          const moving = action.action === 'depart';
-          return {
-            ...a,
-            branchId: t.toBranchId,
-            rentalStatus: moving ? 'in_transit' : 'available',
-            location: moving ? `En route to ${to.name} from ${from.name}` : `${to.name} yard`,
-            bay: moving ? undefined : 'Y1-A01',
-            transferEligible: moving ? a.transferEligible : false,
-            dataUpdatedAt: now,
-            activity: [
-              {
-                id: uid('ac'),
-                at: now,
-                userId: me,
-                action: moving ? `Departed on ${t.ref}` : `Received at ${to.name} on ${t.ref}`,
-                detail: moving ? `${from.name} to ${to.name}${action.driver ? `, driver ${action.driver}` : ''}` : `Responsibility moved from ${from.name} to ${to.name}`,
-              },
-              ...a.activity,
-            ],
-          };
-        });
-      }
-      return { ...state, assets, transfers: state.transfers.map((x) => (x.id === t.id ? next : x)) };
-    }
-    case 'scheduleDelivery':
-      return { ...state, deliveries: [...state.deliveries.filter((d) => d.id !== action.delivery.id), action.delivery] };
-    case 'updateDelivery':
-      return { ...state, deliveries: state.deliveries.map((d) => (d.id === action.id ? { ...d, ...action.patch } : d)) };
-    case 'removeDelivery':
-      return { ...state, deliveries: state.deliveries.filter((d) => d.id !== action.id) };
-    case 'ackAlert':
-      return { ...state, alertAcks: { ...state.alertAcks, [action.key]: { by: me, at: now } } };
-    case 'unackAlert': {
-      const { [action.key]: _drop, ...rest } = state.alertAcks;
-      void _drop;
-      return { ...state, alertAcks: rest };
-    }
-    case 'switchUser':
-      return { ...state, currentUserId: action.userId };
-    case 'reset':
-      return buildSeed();
-  }
-}
-
-function load(): DataState {
+function loadLocal(): DataState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
@@ -227,27 +25,190 @@ function load(): DataState {
   return buildSeed();
 }
 
+function savedUser() {
+  try {
+    return localStorage.getItem(USER_KEY);
+  } catch {
+    return null;
+  }
+}
+
+type Internal =
+  | { kind: 'hydrate'; data: DataState; seq: number }
+  | { kind: 'apply'; action: Action; meta: ActionMeta }
+  | { kind: 'user'; userId: string };
+
+interface Replica {
+  data: DataState | null;
+  seq: number;
+}
+
+function replicaReducer(r: Replica, m: Internal): Replica {
+  switch (m.kind) {
+    case 'hydrate': {
+      const u = savedUser();
+      const data = u && m.data.users.some((x) => x.id === u) ? { ...m.data, currentUserId: u } : m.data;
+      return { data, seq: m.seq };
+    }
+    case 'apply':
+      if (!r.data || m.meta.seq <= r.seq) return r; // already applied (own echo or replay)
+      return { data: reducer(r.data, m.action, m.meta), seq: m.meta.seq };
+    case 'user':
+      return r.data ? { ...r, data: { ...r.data, currentUserId: m.userId } } : r;
+  }
+}
+
 interface Store {
   state: DataState;
-  dispatch: React.Dispatch<Action>;
+  dispatch: (action: Action) => void;
   newId: (prefix: string) => string;
+  mode: SyncMode;
+  syncError: string | null;
 }
 
 const Ctx = createContext<Store | null>(null);
 
-export function DataProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(reducer, undefined, load);
+let idSeq = 0;
+const clientId = Math.random().toString(36).slice(2, 7);
+const makeId = (p: string) => `${p}-${Date.now().toString(36)}${clientId}${(idSeq++).toString(36)}`;
 
+async function fetchState(): Promise<{ state: DataState; seq: number } | null> {
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 4000);
+    const res = await fetch('/api/state', { signal: ctrl.signal, headers: { accept: 'application/json' } });
+    clearTimeout(t);
+    if (!res.ok || !res.headers.get('content-type')?.includes('application/json')) return null;
+    return (await res.json()) as { state: DataState; seq: number };
+  } catch {
+    return null;
+  }
+}
+
+export function DataProvider({ children }: { children: ReactNode }) {
+  const [replica, send] = useReducer(replicaReducer, { data: null, seq: 0 });
+  const [mode, setMode] = useState<SyncMode>('loading');
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const latest = useRef(replica);
+  latest.current = replica;
+
+  const refetch = useCallback(async () => {
+    const r = await fetchState();
+    if (r) {
+      send({ kind: 'hydrate', data: r.state, seq: r.seq });
+      setSyncError(null);
+    }
+    return !!r;
+  }, []);
+
+  // Startup: use the API when it answers, otherwise fall back to browser-only demo data.
   useEffect(() => {
+    let cancelled = false;
+    fetchState().then((r) => {
+      if (cancelled) return;
+      if (r) {
+        send({ kind: 'hydrate', data: r.state, seq: r.seq });
+        setMode('server');
+      } else {
+        send({ kind: 'hydrate', data: loadLocal(), seq: 0 });
+        setMode('local');
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Live updates from other users.
+  useEffect(() => {
+    if (mode !== 'server') return;
+    const es = new EventSource('/api/events');
+    let opened = false;
+    es.onopen = () => {
+      if (opened) refetch(); // reconnected: catch up on anything missed
+      opened = true;
+      setSyncError(null);
+    };
+    es.onerror = () => setSyncError('Connection to the server lost. Reconnecting…');
+    es.onmessage = (e) => {
+      const msg = JSON.parse(e.data) as { type: 'action'; action: Action; meta: ActionMeta } | { type: 'reload' };
+      if (msg.type === 'reload') {
+        refetch();
+        return;
+      }
+      const cur = latest.current.seq;
+      if (msg.meta.seq === cur + 1) send({ kind: 'apply', action: msg.action, meta: msg.meta });
+      else if (msg.meta.seq > cur + 1) refetch();
+    };
+    return () => es.close();
+  }, [mode, refetch]);
+
+  // Browser-only persistence for local mode.
+  useEffect(() => {
+    if (mode !== 'local' || !replica.data) return;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(replica.data));
     } catch {
       /* ignore */
     }
-  }, [state]);
+  }, [mode, replica.data]);
 
-  const newId = useCallback((p: string) => uid(p), []);
-  const value = useMemo(() => ({ state, dispatch, newId }), [state, newId]);
+  const dispatch = useCallback(
+    (action: Action) => {
+      const cur = latest.current;
+      if (!cur.data) return;
+      if (LOCAL_ACTIONS.has(action.type)) {
+        if (action.type === 'switchUser') {
+          try {
+            localStorage.setItem(USER_KEY, action.userId);
+          } catch {
+            /* ignore */
+          }
+          send({ kind: 'user', userId: action.userId });
+        }
+        return;
+      }
+      const actor = cur.data.currentUserId;
+      if (mode === 'local') {
+        if (action.type === 'reset') send({ kind: 'hydrate', data: { ...buildSeed(), currentUserId: actor }, seq: 0 });
+        // Time-based seq keeps generated ids unique across page reloads in browser-only mode.
+        else send({ kind: 'apply', action, meta: { seq: Math.max(cur.seq + 1, Date.now()), at: new Date().toISOString(), actor } });
+        return;
+      }
+      fetch('/api/actions', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-user-id': actor },
+        body: JSON.stringify({ action }),
+      })
+        .then(async (res) => {
+          const body = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(body.error ?? `Server returned ${res.status}`);
+          if (body.reload) refetch();
+          else if (body.meta) {
+            const seqNow = latest.current.seq;
+            if (body.meta.seq === seqNow + 1) send({ kind: 'apply', action, meta: body.meta });
+            else if (body.meta.seq > seqNow + 1) refetch();
+          }
+          setSyncError(null);
+        })
+        .catch((err: Error) => setSyncError(`Change not saved: ${err.message}`));
+    },
+    [mode, refetch],
+  );
+
+  const value = useMemo(
+    () => (replica.data ? { state: replica.data, dispatch, newId: makeId, mode, syncError } : null),
+    [replica.data, dispatch, mode, syncError],
+  );
+
+  if (!value) {
+    return (
+      <div className="boot">
+        <span className="boot-mark" />
+        Loading BranchLink
+      </div>
+    );
+  }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

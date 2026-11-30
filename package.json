@@ -5,22 +5,30 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
-    "preview": "vite preview",
-    "typecheck": "tsc -b"
+    "dev:server": "npm run build:server && node --env-file-if-exists=.env dist-server/index.cjs",
+    "build": "npm run typecheck && vite build && npm run build:server",
+    "build:web": "vite build",
+    "build:server": "esbuild server/index.ts --bundle --platform=node --target=node20 --format=cjs --external:pg-native --outfile=dist-server/index.cjs --log-level=warning",
+    "start": "node dist-server/index.cjs",
+    "typecheck": "tsc -b && tsc -p tsconfig.server.json",
+    "preview": "vite preview"
   },
   "dependencies": {
     "@fontsource/geist-mono": "^5.1.0",
     "@fontsource/geist-sans": "^5.1.0",
     "lucide-react": "0.460.0",
+    "pg": "^8.13.1",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "react-router-dom": "6.28.0"
   },
   "devDependencies": {
+    "@types/node": "^22.10.1",
+    "@types/pg": "^8.11.10",
     "@types/react": "18.3.12",
     "@types/react-dom": "18.3.1",
     "@vitejs/plugin-react": "4.3.4",
+    "esbuild": "^0.24.0",
     "typescript": "5.6.3",
     "vite": "5.4.11"
   }

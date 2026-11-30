@@ -34,13 +34,65 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:5173. `npm run build` produces a static build in `dist/`.
+Then open http://localhost:5173. `npm run build` produces the web app in `dist/` and the API in `dist-server/`.
 
-## Data
+## Hosting on an Ubuntu server
 
-There is no backend yet. The app loads a deterministic demo fleet (8 Alberta branches, ~150 assets) from `src/data/seed.ts` and saves changes to the browser's local storage. Use the user menu (top right) to switch between demo users or reset the data.
+One script sets up everything on a fresh Ubuntu 22.04 or 24.04 VM: PostgreSQL, Node.js 22, the API as a systemd service, nginx in front, nightly database backups, and firewall rules.
 
-All reads and writes go through `src/data/store.tsx` (a reducer with typed actions), so replacing local storage with an API is a change to that one file.
+**VM:** 2 vCPU, 4 GB RAM and 20 GB disk is plenty. It needs outbound internet during setup (Ubuntu packages, Node.js from NodeSource, npm), and port 80 reachable from your network.
+
+```bash
+sudo apt-get install -y git
+git clone https://github.com/DRHaupt/branchlink.git
+cd branchlink
+sudo ./deploy/setup.sh
+```
+
+The repository is private, so `git clone` asks for your GitHub username and a personal access token (read-only access to this repo is enough) instead of your password.
+
+When it finishes it prints the address to open. Options, set in front of the command:
+
+| Setting | Effect |
+| --- | --- |
+| `BASIC_AUTH_USER=ops` | Ask for a username and password before the app loads (prompts for the password). Recommended until Entra ID sign-in exists. |
+| `ENABLE_FIREWALL=yes` | Turn on ufw allowing only SSH and HTTP/HTTPS. |
+| `SERVER_NAME=branchlink.example.com` | nginx server name. |
+| `LETSENCRYPT_EMAIL=you@example.com` | With a public `SERVER_NAME`, get an HTTPS certificate. |
+
+To update later: `./deploy/update.sh` (pulls, rebuilds, restarts; data is kept).
+
+| What | Where |
+| --- | --- |
+| App files | `/opt/branchlink` |
+| Settings and database password | `/etc/branchlink/branchlink.env` |
+| Logs | `sudo journalctl -u branchlink -f` |
+| Backups | `/var/backups/branchlink`, nightly, 14 days kept |
+| Restore a backup | `sudo -u postgres pg_restore --clean -d branchlink /var/backups/branchlink/branchlink-YYYY-MM-DD.dump`, then `sudo systemctl restart branchlink` |
+
+## How data works
+
+- **Server:** `server/` is a small Node API on top of PostgreSQL. The browser sends each change as an action; the server applies it with the same reducer the browser uses (`src/data/reducer.ts`), saves only the records that changed, appends the action to an `events` table, and pushes it to every open browser over a live connection. Everyone sees the same data within a second.
+- **Audit trail:** every change is in the `events` table with who made it and when. `GET /api/audit?limit=100` returns the latest.
+- **First start:** an empty database is filled with the demo fleet. "Reset demo data" in the user menu reseeds it for everyone.
+- **No server:** if the API isn't reachable (for example `npm run dev` on its own), the app falls back to demo data kept in that browser only. The sidebar shows which mode you're in.
+- **Users:** there is no sign-in yet. The user picker in the sidebar sets who changes are attributed to. Entra ID will replace this.
+
+### Local development with the database
+
+```bash
+cp .env.example .env
+```
+
+Edit `.env` to point at a local PostgreSQL, then run the API and the UI in two terminals:
+
+```bash
+npm run dev:server
+```
+
+```bash
+npm run dev
+```
 
 ## Phase 2: Customers and rentals
 

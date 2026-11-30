@@ -25,7 +25,7 @@ import { AlertBell } from './AlertBell';
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
 export function Layout() {
-  const { state } = useStore();
+  const { state, syncError } = useStore();
   const [navOpen, setNavOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const loc = useLocation();
@@ -80,6 +80,7 @@ export function Layout() {
           <NavItem to="/standards" icon={BookOpen} label="Data standards" />
         </nav>
         <div className="side-foot">
+          <SyncStatus />
           <UserMenu />
         </div>
       </aside>
@@ -99,10 +100,26 @@ export function Layout() {
           </div>
         </header>
         <main className="content">
+          {syncError && <div className="banner banner-amber sync-banner">{syncError}</div>}
           <Outlet />
         </main>
       </div>
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+    </div>
+  );
+}
+
+function SyncStatus() {
+  const { mode, syncError } = useStore();
+  if (mode === 'server')
+    return (
+      <div className={syncError ? 'sync sync-off' : 'sync sync-live'} title={syncError ?? 'Changes are saved to the server and shared with everyone'}>
+        <i /> {syncError ? 'Reconnecting' : 'Live'}
+      </div>
+    );
+  return (
+    <div className="sync sync-local" title="No server found. Changes are kept in this browser only.">
+      <i /> Demo data, this browser only
     </div>
   );
 }
