@@ -1,0 +1,172 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, type ReactNode } from 'react';
+import { buildSeed, DATA_VERSION } from './seed';
+import type { Asset, DataState, ExceptionStatus, OpsException, Readiness, RentalStatus } from './types';
+import { readinessMeta } from '../lib/meta';
+
+const STORAGE_KEY = 'branchlink.data';
+
+type Action =
+  | { type: 'setReadiness'; assetId: string; readiness: Readiness; note: string }
+  | { type: 'setTransferEligible'; assetId: string; value: boolean }
+  | { type: 'addAssetNote'; assetId: string; note: string }
+  | { type: 'createException'; exception: OpsException }
+  | { type: 'assignException'; id: string; ownerId: string | null }
+  | { type: 'setExceptionStatus'; id: string; status: ExceptionStatus; resolution?: string }
+  | { type: 'commentException'; id: string; text: string }
+  | { type: 'switchUser'; userId: string }
+  | { type: 'reset' };
+
+let seq = 0;
+const uid = (p: string) => `${p}-${Date.now().toString(36)}${(seq++).toString(36)}`;
+
+function updateAsset(state: DataState, id: string, fn: (a: Asset) => Asset): DataState {
+  return { ...state, assets: state.assets.map((a) => (a.id === id ? fn(a) : a)) };
+}
+
+function updateException(state: DataState, id: string, fn: (e: OpsException) => OpsException): DataState {
+  return {
+    ...state,
+    exceptions: state.exceptions.map((e) => (e.id === id ? { ...fn(e), updatedAt: new Date().toISOString() } : e)),
+  };
+}
+
+function reducer(state: DataState, action: Action): DataState {
+  const now = new Date().toISOString();
+  const me = state.currentUserId;
+  switch (action.type) {
+    case 'setReadiness':
+      return updateAsset(state, action.assetId, (a) => {
+        let rentalStatus: RentalStatus = a.rentalStatus;
+        if (action.readiness === 'oos' && a.rentalStatus === 'available') rentalStatus = 'in_shop';
+        if (action.readiness !== 'oos' && action.readiness !== 'review' && a.rentalStatus === 'in_shop') rentalStatus = 'available';
+        return {
+          ...a,
+          readiness: action.readiness,
+          readinessNote: action.note || undefined,
+          rentalStatus,
+          transferEligible: action.readiness === 'oos' ? false : a.transferEligible,
+          dataUpdatedAt: now,
+          activity: [
+            {
+              id: uid('ac'),
+              at: now,
+              userId: me,
+              action: `Readiness set to ${readinessMeta[action.readiness].label}`,
+              detail: action.note || undefined,
+            },
+            ...a.activity,
+          ],
+        };
+      });
+    case 'setTransferEligible':
+      return updateAsset(state, action.assetId, (a) => ({
+        ...a,
+        transferEligible: action.value,
+        activity: [
+          { id: uid('ac'), at: now, userId: me, action: action.value ? 'Marked transfer eligible' : 'Removed transfer eligibility' },
+          ...a.activity,
+        ],
+      }));
+    case 'addAssetNote':
+      return updateAsset(state, action.assetId, (a) => ({
+        ...a,
+        activity: [{ id: uid('ac'), at: now, userId: me, action: 'Note added', detail: action.note }, ...a.activity],
+      }));
+    case 'createException':
+      return { ...state, exceptions: [action.exception, ...state.exceptions] };
+    case 'assignException': {
+      const owner = state.users.find((u) => u.id === action.ownerId);
+      return updateException(state, action.id, (e) => ({
+        ...e,
+        ownerId: action.ownerId,
+        events: [
+          ...e.events,
+          { id: uid('ev'), at: now, userId: me, kind: 'assigned', text: owner ? `Assigned to ${owner.name}` : 'Unassigned' },
+        ],
+      }));
+    }
+    case 'setExceptionStatus':
+      return updateException(state, action.id, (e) => ({
+        ...e,
+        status: action.status,
+        resolution: action.status === 'resolved' ? action.resolution : undefined,
+        events: [
+          ...e.events,
+          {
+            id: uid('ev'),
+            at: now,
+            userId: me,
+            kind: 'status',
+            text:
+              action.status === 'resolved'
+                ? `Resolved${action.resolution ? ` – ${action.resolution}` : ''}`
+                : `Status changed to ${action.status === 'open' ? 'Open' : 'Investigating'}`,
+          },
+        ],
+      }));
+    case 'commentException':
+      return updateException(state, action.id, (e) => ({
+        ...e,
+        events: [...e.events, { id: uid('ev'), at: now, userId: me, kind: 'comment', text: action.text }],
+      }));
+    case 'switchUser':
+      return { ...state, currentUserId: action.userId };
+    case 'reset':
+      return buildSeed();
+  }
+}
+
+function load(): DataState {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as DataState;
+      if (parsed.version === DATA_VERSION) return parsed;
+    }
+  } catch {
+    /* storage unavailable – fall through to seed */
+  }
+  return buildSeed();
+}
+
+interface Store {
+  state: DataState;
+  dispatch: React.Dispatch<Action>;
+  newId: (prefix: string) => string;
+}
+
+const Ctx = createContext<Store | null>(null);
+
+export function DataProvider({ children }: { children: ReactNode }) {
+  const [state, dispatch] = useReducer(reducer, undefined, load);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      /* ignore */
+    }
+  }, [state]);
+
+  const newId = useCallback((p: string) => uid(p), []);
+  const value = useMemo(() => ({ state, dispatch, newId }), [state, newId]);
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useStore() {
+  const s = useContext(Ctx);
+  if (!s) throw new Error('useStore outside DataProvider');
+  return s;
+}
+
+export function useLookups() {
+  const { state } = useStore();
+  return useMemo(() => {
+    const branch = new Map(state.branches.map((b) => [b.id, b]));
+    const user = new Map(state.users.map((u) => [u.id, u]));
+    const customer = new Map(state.customers.map((c) => [c.id, c]));
+    const category = new Map(state.categories.map((c) => [c.id, c]));
+    const asset = new Map(state.assets.map((a) => [a.id, a]));
+    return { branch, user, customer, category, asset, me: user.get(state.currentUserId)! };
+  }, [state]);
+}

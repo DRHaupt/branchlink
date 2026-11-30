@@ -1,0 +1,49 @@
+# BranchLink
+
+Unified equipment operations platform for Rocky Mountain Equipment Rentals (working title).
+This is the **Phase 1 release: Asset Visibility & Readiness**.
+
+## What's in Phase 1
+
+| Area | What it does |
+| --- | --- |
+| **Overview** | Fleet readiness by branch, returns due, open exceptions, assets that need sign-off before commitment. Filter by region. |
+| **Assets** | Enterprise asset registry. Search and filter by branch, category, readiness, rental status. Sortable, CSV export. |
+| **Asset record** | Answers the eight core questions (where, available, ready, who, returning, maintenance, deliverable, responsible) plus reservations, inspections, service history and an activity log. Update readiness, report exceptions, add notes, set transfer eligibility. |
+| **Availability** | Cross-branch availability for a type and rental window, by branch, with transfer eligibility. No calls to other branches needed. |
+| **Exceptions** | Conflicting data between systems becomes a record with an owner, a status workflow (Open → Investigating → Resolved), comments and an audit trail. |
+| **Field Check** | Mobile screen for technicians: enter or scan an asset tag, set readiness with a quick reason, submit. |
+| **Data Standards** | Enterprise definitions for readiness states, rental status, exception types, branch codes and categories. |
+
+Readiness model: **Rental Ready**, **Rental Ready – Advisory**, **Maintenance Review Required**, **Out of Service**. Definitions live in `src/lib/meta.ts`.
+
+## Running locally
+
+```bash
+npm install
+npm run dev
+```
+
+Then open http://localhost:5173. `npm run build` produces a static build in `dist/`.
+
+## Data
+
+There is no backend yet. The app loads a deterministic demo fleet (8 Alberta branches, ~150 assets) from `src/data/seed.ts` and saves changes to the browser's local storage. Use the user menu (top right) to switch between demo users or reset the data.
+
+All reads and writes go through `src/data/store.tsx` (a reducer with typed actions), so replacing local storage with an API is a change to that one file.
+
+## Planned, not built yet
+
+- **Phase 2 – CRM:** customer profiles linked to rentals, assets and service incidents.
+- **Phase 3 – Dispatch & logistics:** transfer requests and approvals, delivery windows, early warnings.
+- **Integrations:** Microsoft Entra ID SSO and roles, Teams app and alerts, Teams Phone call pop, rental/telematics/maintenance system feeds that raise exceptions automatically.
+
+## Project layout
+
+```
+src/
+  data/        types, seed data, store (state + actions)
+  lib/         status definitions, formatting helpers
+  components/  layout shell, shared UI, modals
+  pages/       one file per screen
+```

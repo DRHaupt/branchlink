@@ -1,0 +1,32 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { DataProvider } from './data/store';
+import { Layout } from './components/Layout';
+import { Overview } from './pages/Overview';
+import { Assets } from './pages/Assets';
+import { AssetDetail } from './pages/AssetDetail';
+import { Availability } from './pages/Availability';
+import { ExceptionDetail, Exceptions } from './pages/Exceptions';
+import { Field } from './pages/Field';
+import { Standards } from './pages/Standards';
+
+export function App() {
+  return (
+    <DataProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route index element={<Overview />} />
+            <Route path="assets" element={<Assets />} />
+            <Route path="assets/:id" element={<AssetDetail />} />
+            <Route path="availability" element={<Availability />} />
+            <Route path="exceptions" element={<Exceptions />} />
+            <Route path="exceptions/:id" element={<ExceptionDetail />} />
+            <Route path="field" element={<Field />} />
+            <Route path="standards" element={<Standards />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </DataProvider>
+  );
+}
