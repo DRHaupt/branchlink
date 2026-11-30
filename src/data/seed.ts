@@ -1,3 +1,4 @@
+import { buildCrm } from './seedCrm';
 import type {
   ActivityEntry,
   Asset,
@@ -14,7 +15,7 @@ import type {
   User,
 } from './types';
 
-export const DATA_VERSION = 6;
+export const DATA_VERSION = 8;
 
 // Deterministic PRNG so every install starts from the same fleet.
 function mulberry32(seed: number) {
@@ -380,15 +381,21 @@ export function buildSeed(now = Date.now()): DataState {
   plan.push(make(n++, onRent[11], 'hour_meter', 'low', 'resolved', [[systems.rental, `${(onRent[11].hours - 96).toLocaleString('en-CA')} h`], [systems.telematics, `${onRent[11].hours.toLocaleString('en-CA')} h`]], 'u-10', 120));
   exceptions.push(...plan);
 
+  const crm = buildCrm({ customers, assets, users, categories }, t0);
+
   return {
     version: DATA_VERSION,
     currentUserId: 'u-1',
     branches,
     users,
-    customers,
+    customers: crm.customers,
     categories,
     assets,
     exceptions,
+    rentals: crm.rentals,
+    incidents: crm.incidents,
+    interactions: crm.interactions,
+    opportunities: crm.opportunities,
   };
 }
 

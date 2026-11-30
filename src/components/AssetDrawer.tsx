@@ -11,7 +11,7 @@ import { ExceptionModal } from './ExceptionModal';
 
 export function AssetDrawer({ asset: a, onClose }: { asset: Asset; onClose: () => void }) {
   const { state } = useStore();
-  const { branch, customer, category, user } = useLookups();
+  const { branch, customer, category, user, rentalsByAsset } = useLookups();
   const nav = useNavigate();
   const [modal, setModal] = useState<null | 'readiness' | 'exception'>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -26,6 +26,9 @@ export function AssetDrawer({ asset: a, onClose }: { asset: Asset; onClose: () =
   const insp = daysFromNow(a.inspectionDue);
   const serviceIn = a.nextServiceHours - a.hours;
   const nextRes = a.reservations[0];
+  const history = rentalsByAsset.get(a.id) ?? [];
+  const activeRental = history.find((r) => r.status === 'active');
+  const pastRentals = history.filter((r) => r.status === 'returned').slice(0, 4);
 
   return (
     <aside className="drawer" aria-label={`Asset ${a.assetNo}`}>
@@ -82,11 +85,11 @@ export function AssetDrawer({ asset: a, onClose }: { asset: Asset; onClose: () =
           <h3>Rental</h3>
           <dl className="props">
             <dt>Customer</dt>
-            <dd>{cust ? cust.name : <span className="muted">None</span>}</dd>
+            <dd>{cust ? <Link to={`/customers/${cust.id}`}>{cust.name}</Link> : <span className="muted">None</span>}</dd>
             {cust && (
               <>
                 <dt>Contract</dt>
-                <dd className="mono">{a.rentalNo}</dd>
+                <dd className="mono">{activeRental ? <Link to={`/rentals?contract=${activeRental.id}`}>{a.rentalNo}</Link> : a.rentalNo}</dd>
                 <dt>Contact</dt>
                 <dd>
                   {cust.contact}, <span className="mono">{cust.phone}</span>
@@ -151,6 +154,27 @@ export function AssetDrawer({ asset: a, onClose }: { asset: Asset; onClose: () =
                     <span className="mono">{e.ref}</span> {exceptionTypeMeta[e.type].label}
                   </Link>
                   <ExStatusPill value={e.status} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {pastRentals.length > 0 && (
+          <section className="drawer-section">
+            <h3>Rental history</h3>
+            <ul className="drawer-list">
+              {pastRentals.map((r) => (
+                <li key={r.id}>
+                  <span className="ellipsis" style={{ maxWidth: 260 }}>
+                    <Link to={`/rentals?view=all&contract=${r.id}`} className="mono">
+                      {r.rentalNo}
+                    </Link>{' '}
+                    {customer.get(r.customerId)?.name}
+                  </span>
+                  <span className="muted small nowrap">
+                    {fmtShortDate(r.start)} to {fmtShortDate(r.returnedAt)}
+                  </span>
                 </li>
               ))}
             </ul>

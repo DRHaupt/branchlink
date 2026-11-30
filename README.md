@@ -42,9 +42,17 @@ There is no backend yet. The app loads a deterministic demo fleet (8 Alberta bra
 
 All reads and writes go through `src/data/store.tsx` (a reducer with typed actions), so replacing local storage with an API is a change to that one file.
 
+## Phase 2: Customers and rentals
+
+| Area | What it does |
+| --- | --- |
+| **Customers** | Account list with on-rent and reserved counts, revenue this year, open pipeline, open incidents, last contact and credit standing. Views for accounts with equipment out, credit attention and open incidents. |
+| **Customer record** | Active and upcoming rentals, full rental history, service incidents (assign, close, reopen), branch interactions (log a call, email, visit or Teams chat), opportunities (create, move through stages) and contacts. Credit hold or review shows as a banner. |
+| **Rentals** | Every contract, with views for out on rent, due in 7 days, overdue, reserved and recently returned. The drawer shows the equipment lifecycle: reserved, out on rent, returned, post-rental inspection, maintenance, back in fleet. |
+| **Links** | Asset records, the asset drawer and Ctrl/⌘ K all link through to the customer and contract. |
+
 ## Planned, not built yet
 
-- **Phase 2 – CRM:** customer profiles linked to rentals, assets and service incidents.
 - **Phase 3 – Dispatch & logistics:** transfer requests and approvals, delivery windows, early warnings.
 - **Integrations:** Microsoft Entra ID SSO and roles, Teams app and alerts, Teams Phone call pop, rental/telematics/maintenance system feeds that raise exceptions automatically.
 

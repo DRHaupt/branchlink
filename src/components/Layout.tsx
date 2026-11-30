@@ -11,6 +11,7 @@ import {
   RotateCcw,
   ScanLine,
   Search,
+  FileText,
   Truck,
   Users,
 } from 'lucide-react';
@@ -40,6 +41,9 @@ export function Layout() {
 
   let openExceptions = 0;
   for (const e of state.exceptions) if (e.status !== 'resolved') openExceptions++;
+  let overdue = 0;
+  const now = Date.now();
+  for (const r of state.rentals) if (r.status === 'active' && new Date(r.end).getTime() < now) overdue++;
 
   return (
     <div className={navOpen ? 'shell nav-open' : 'shell'}>
@@ -58,13 +62,13 @@ export function Layout() {
           <NavItem to="/exceptions" icon={AlertTriangle} label="Exceptions" count={openExceptions} />
           <NavItem to="/field" icon={ScanLine} label="Field check" />
           <div className="nav-gap" />
+          <div className="nav-group">Customers</div>
+          <NavItem to="/customers" icon={Users} label="Customers" />
+          <NavItem to="/rentals" icon={FileText} label="Rentals" count={overdue} />
+          <div className="nav-gap" />
           <NavItem to="/standards" icon={BookOpen} label="Data standards" />
           <div className="nav-gap" />
           <div className="nav-group">Planned</div>
-          <span className="nav-item disabled" title="Phase 2">
-            <Users size={15} strokeWidth={1.75} />
-            <span>Customers</span>
-          </span>
           <span className="nav-item disabled" title="Phase 3">
             <Truck size={15} strokeWidth={1.75} />
             <span>Dispatch</span>
@@ -82,7 +86,7 @@ export function Layout() {
           </button>
           <button className="search-trigger" onClick={() => setPaletteOpen(true)}>
             <Search size={14} />
-            <span>Search assets, serials, customers</span>
+            <span>Search assets, customers, contracts</span>
             <kbd>{isMac ? '⌘' : 'Ctrl'} K</kbd>
           </button>
         </header>

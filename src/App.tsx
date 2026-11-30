@@ -8,6 +8,9 @@ import { Availability } from './pages/Availability';
 import { ExceptionDetail, Exceptions } from './pages/Exceptions';
 import { Field } from './pages/Field';
 import { Standards } from './pages/Standards';
+import { Customers } from './pages/Customers';
+import { CustomerDetail } from './pages/CustomerDetail';
+import { Rentals } from './pages/Rentals';
 
 export function App() {
   return (
@@ -21,6 +24,9 @@ export function App() {
             <Route path="availability" element={<Availability />} />
             <Route path="exceptions" element={<Exceptions />} />
             <Route path="exceptions/:id" element={<ExceptionDetail />} />
+            <Route path="customers" element={<Customers />} />
+            <Route path="customers/:id" element={<CustomerDetail />} />
+            <Route path="rentals" element={<Rentals />} />
             <Route path="field" element={<Field />} />
             <Route path="standards" element={<Standards />} />
             <Route path="*" element={<Navigate to="/" replace />} />

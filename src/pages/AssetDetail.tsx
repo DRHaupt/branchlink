@@ -8,13 +8,16 @@ import { daysFromNow, fmtDate, fmtDateTime, fmtNumber, fmtShortDate, freshness, 
 import { ReadinessModal } from '../components/ReadinessModal';
 import { ExceptionModal } from '../components/ExceptionModal';
 import { NoteModal } from '../components/NoteModal';
+import { LifecycleBar } from '../components/Lifecycle';
+import { RentalDrawer } from '../components/RentalDrawer';
 
-type Tab = 'overview' | 'inspections' | 'service' | 'activity';
+type Tab = 'overview' | 'rentals' | 'inspections' | 'service' | 'activity';
 
 export function AssetDetail() {
   const { id } = useParams();
   const { state, dispatch } = useStore();
-  const { branch, customer, category, user } = useLookups();
+  const { branch, customer, category, user, rentalsByAsset } = useLookups();
+  const [openRental, setOpenRental] = useState<string | null>(null);
   const nav = useNavigate();
   const [tab, setTab] = useState<Tab>('overview');
   const [modal, setModal] = useState<null | 'readiness' | 'exception' | 'note'>(null);
@@ -126,7 +129,7 @@ export function AssetDetail() {
         />
         <Fact
           label="Who is using it?"
-          value={cust ? cust.name : 'No active rental'}
+          value={cust ? <Link to={`/customers/${cust.id}`}>{cust.name}</Link> : 'No active rental'}
           sub={cust ? `${a.rentalNo} · ${cust.contact} · ${cust.phone}` : nextRes ? `Next: ${customer.get(nextRes.customerId)?.name}` : '—'}
         />
         <Fact
@@ -154,6 +157,7 @@ export function AssetDetail() {
         {(
           [
             ['overview', 'Details'],
+            ['rentals', `Rentals (${(rentalsByAsset.get(a.id) ?? []).length})`],
             ['inspections', `Inspections (${a.inspections.length})`],
             ['service', `Service history (${a.services.length})`],
             ['activity', `Activity (${a.activity.length})`],
@@ -317,6 +321,41 @@ export function AssetDetail() {
             </tbody>
           </table>
         </Card>
+      )}
+
+      {tab === 'rentals' && (
+        <Card flush>
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Contract</th>
+                <th>Customer</th>
+                <th>Jobsite</th>
+                <th>Out</th>
+                <th>Due / back</th>
+                <th>Lifecycle</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(rentalsByAsset.get(a.id) ?? []).map((r) => (
+                <tr key={r.id} className="clickable" onClick={() => setOpenRental(r.id)}>
+                  <td className="mono">{r.rentalNo}</td>
+                  <td>{customer.get(r.customerId)?.name}</td>
+                  <td className="muted">{r.jobsite}</td>
+                  <td className="nowrap">{fmtShortDate(r.start)}</td>
+                  <td className="nowrap">{fmtShortDate(r.returnedAt ?? r.end)}</td>
+                  <td>
+                    <LifecycleBar rental={r} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      )}
+
+      {openRental && state.rentals.find((r) => r.id === openRental) && (
+        <RentalDrawer rental={state.rentals.find((r) => r.id === openRental)!} onClose={() => setOpenRental(null)} floating />
       )}
 
       {tab === 'activity' && (

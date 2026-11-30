@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, type ReactNode } from 'react';
 import { buildSeed, DATA_VERSION } from './seed';
-import type { Asset, DataState, ExceptionStatus, OpsException, Readiness, RentalStatus } from './types';
+import type { Asset, DataState, ExceptionStatus, Incident, Interaction, OppStage, Opportunity, OpsException, Readiness, Rental, RentalStatus } from './types';
 import { readinessMeta } from '../lib/meta';
 
 const STORAGE_KEY = 'branchlink.data';
@@ -13,6 +13,13 @@ type Action =
   | { type: 'assignException'; id: string; ownerId: string | null }
   | { type: 'setExceptionStatus'; id: string; status: ExceptionStatus; resolution?: string }
   | { type: 'commentException'; id: string; text: string }
+  | { type: 'logInteraction'; interaction: Interaction }
+  | { type: 'addOpportunity'; opportunity: Opportunity }
+  | { type: 'setOppStage'; id: string; stage: OppStage }
+  | { type: 'addIncident'; incident: Incident }
+  | { type: 'closeIncident'; id: string; resolution: string }
+  | { type: 'reopenIncident'; id: string }
+  | { type: 'assignIncident'; id: string; ownerId: string | null }
   | { type: 'switchUser'; userId: string }
   | { type: 'reset' };
 
@@ -109,6 +116,29 @@ function reducer(state: DataState, action: Action): DataState {
         ...e,
         events: [...e.events, { id: uid('ev'), at: now, userId: me, kind: 'comment', text: action.text }],
       }));
+    case 'logInteraction':
+      return { ...state, interactions: [action.interaction, ...state.interactions] };
+    case 'addOpportunity':
+      return { ...state, opportunities: [action.opportunity, ...state.opportunities] };
+    case 'setOppStage':
+      return {
+        ...state,
+        opportunities: state.opportunities.map((o) => (o.id === action.id ? { ...o, stage: action.stage, updatedAt: now } : o)),
+      };
+    case 'addIncident':
+      return { ...state, incidents: [action.incident, ...state.incidents] };
+    case 'closeIncident':
+      return {
+        ...state,
+        incidents: state.incidents.map((i) => (i.id === action.id ? { ...i, status: 'closed', closedAt: now, resolution: action.resolution } : i)),
+      };
+    case 'reopenIncident':
+      return {
+        ...state,
+        incidents: state.incidents.map((i) => (i.id === action.id ? { ...i, status: 'open', closedAt: undefined, resolution: undefined } : i)),
+      };
+    case 'assignIncident':
+      return { ...state, incidents: state.incidents.map((i) => (i.id === action.id ? { ...i, ownerId: action.ownerId } : i)) };
     case 'switchUser':
       return { ...state, currentUserId: action.userId };
     case 'reset':
@@ -167,6 +197,16 @@ export function useLookups() {
     const customer = new Map(state.customers.map((c) => [c.id, c]));
     const category = new Map(state.categories.map((c) => [c.id, c]));
     const asset = new Map(state.assets.map((a) => [a.id, a]));
-    return { branch, user, customer, category, asset, me: user.get(state.currentUserId)! };
+    const rental = new Map(state.rentals.map((r) => [r.id, r]));
+    const rentalsByCustomer = new Map<string, Rental[]>();
+    const rentalsByAsset = new Map<string, Rental[]>();
+    for (const r of state.rentals) {
+      (rentalsByCustomer.get(r.customerId) ?? rentalsByCustomer.set(r.customerId, []).get(r.customerId)!).push(r);
+      (rentalsByAsset.get(r.assetId) ?? rentalsByAsset.set(r.assetId, []).get(r.assetId)!).push(r);
+    }
+    const byStartDesc = (x: Rental, y: Rental) => y.start.localeCompare(x.start);
+    rentalsByCustomer.forEach((l) => l.sort(byStartDesc));
+    rentalsByAsset.forEach((l) => l.sort(byStartDesc));
+    return { branch, user, customer, category, asset, rental, rentalsByCustomer, rentalsByAsset, me: user.get(state.currentUserId)! };
   }, [state]);
 }

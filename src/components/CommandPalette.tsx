@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, BookOpen, Boxes, CornerDownLeft, LayoutGrid, Network, ScanLine, Search } from 'lucide-react';
+import { AlertTriangle, BookOpen, Boxes, CornerDownLeft, FileText, LayoutGrid, Network, ScanLine, Search, Users } from 'lucide-react';
 import { useLookups, useStore } from '../data/store';
 import { ReadinessPill } from './ui';
 import { exceptionTypeMeta } from '../lib/meta';
@@ -8,7 +8,9 @@ import { exceptionTypeMeta } from '../lib/meta';
 type Item =
   | { kind: 'page'; id: string; label: string; to: string; icon: typeof Boxes }
   | { kind: 'asset'; id: string; to: string; primary: string; secondary: string; meta: string; readiness: import('../data/types').Readiness }
-  | { kind: 'exception'; id: string; to: string; primary: string; secondary: string };
+  | { kind: 'exception'; id: string; to: string; primary: string; secondary: string }
+  | { kind: 'customer'; id: string; to: string; primary: string; secondary: string }
+  | { kind: 'contract'; id: string; to: string; primary: string; secondary: string };
 
 const pages: Extract<Item, { kind: 'page' }>[] = [
   { kind: 'page', id: 'p-overview', label: 'Overview', to: '/', icon: LayoutGrid },
@@ -16,6 +18,8 @@ const pages: Extract<Item, { kind: 'page' }>[] = [
   { kind: 'page', id: 'p-avail', label: 'Availability', to: '/availability', icon: Network },
   { kind: 'page', id: 'p-ex', label: 'Exceptions', to: '/exceptions', icon: AlertTriangle },
   { kind: 'page', id: 'p-field', label: 'Field check', to: '/field', icon: ScanLine },
+  { kind: 'page', id: 'p-cust', label: 'Customers', to: '/customers', icon: Users },
+  { kind: 'page', id: 'p-rent', label: 'Rentals', to: '/rentals', icon: FileText },
   { kind: 'page', id: 'p-std', label: 'Data standards', to: '/standards', icon: BookOpen },
 ];
 
@@ -63,8 +67,22 @@ function Palette({ onClose }: { onClose: () => void }) {
         primary: e.ref,
         secondary: `${exceptionTypeMeta[e.type].label} on ${asset.get(e.assetId)?.assetNo ?? ''}`,
       }));
-    return [...assetHits, ...exHits, ...pageHits];
-  }, [q, state.assets, state.exceptions, customer, branch, asset]);
+    const custHits: Item[] = state.customers
+      .filter((c) => `${c.name} ${c.accountNo} ${c.contacts?.map((x) => x.name).join(' ') ?? ''}`.toLowerCase().includes(s))
+      .slice(0, 5)
+      .map((c) => ({ kind: 'customer', id: c.id, to: `/customers/${c.id}`, primary: c.accountNo, secondary: `${c.name}${c.city ? `, ${c.city}` : ''}` }));
+    const contractHits: Item[] = state.rentals
+      .filter((r) => `${r.rentalNo} ${r.poNumber ?? ''}`.toLowerCase().includes(s))
+      .slice(0, 4)
+      .map((r) => ({
+        kind: 'contract',
+        id: r.id,
+        to: `/rentals?view=all&contract=${r.id}`,
+        primary: r.rentalNo,
+        secondary: `${customer.get(r.customerId)?.name ?? ''}, ${asset.get(r.assetId)?.assetNo ?? ''}`,
+      }));
+    return [...custHits, ...assetHits, ...contractHits, ...exHits, ...pageHits];
+  }, [q, state.assets, state.exceptions, state.customers, state.rentals, customer, branch, asset]);
 
   useEffect(() => {
     listRef.current?.querySelector<HTMLElement>('[data-active="true"]')?.scrollIntoView({ block: 'nearest' });
@@ -76,7 +94,7 @@ function Palette({ onClose }: { onClose: () => void }) {
   };
 
   let lastKind = '';
-  const groupLabel = { page: 'Go to', asset: 'Assets', exception: 'Exceptions' };
+  const groupLabel = { page: 'Go to', asset: 'Assets', exception: 'Exceptions', customer: 'Customers', contract: 'Contracts' };
 
   return (
     <div className="palette-backdrop" onMouseDown={onClose}>
@@ -86,7 +104,7 @@ function Palette({ onClose }: { onClose: () => void }) {
           <input
             autoFocus
             value={q}
-            placeholder="Search assets, serials, bays, customers, exceptions"
+            placeholder="Search assets, serials, customers, contracts, exceptions"
             onChange={(e) => {
               setQ(e.target.value);
               setActive(0);
@@ -137,7 +155,7 @@ function Palette({ onClose }: { onClose: () => void }) {
                       <ReadinessPill value={it.readiness} short />
                     </>
                   )}
-                  {it.kind === 'exception' && (
+                  {(it.kind === 'exception' || it.kind === 'customer' || it.kind === 'contract') && (
                     <>
                       <span className="mono strong palette-code">{it.primary}</span>
                       <span className="palette-sec">{it.secondary}</span>

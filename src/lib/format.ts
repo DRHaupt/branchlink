@@ -53,3 +53,17 @@ export function freshness(iso: string): 'fresh' | 'aging' | 'stale' {
   if (h < 36) return 'aging';
   return 'stale';
 }
+
+export function fmtMoney(n: number, opts: { compact?: boolean } = {}) {
+  if (opts.compact && Math.abs(n) >= 1_000_000) {
+    return '$' + (n / 1_000_000).toLocaleString('en-CA', { maximumFractionDigits: 2 }) + 'M';
+  }
+  if (opts.compact && Math.abs(n) >= 10_000) {
+    return '$' + (n / 1000).toLocaleString('en-CA', { maximumFractionDigits: n >= 100_000 ? 0 : 1 }) + 'k';
+  }
+  return n.toLocaleString('en-CA', { style: 'currency', currency: 'CAD', maximumFractionDigits: 0 });
+}
+
+export function daysBetween(a: string, b: string) {
+  return Math.max(1, Math.round((new Date(b).getTime() - new Date(a).getTime()) / DAY));
+}

@@ -31,12 +31,103 @@ export interface User {
   branchId: string;
 }
 
+export type CreditStatus = 'good' | 'review' | 'hold';
+
+export interface Contact {
+  id: string;
+  name: string;
+  title: string;
+  phone: string;
+  email: string;
+  primary: boolean;
+}
+
 export interface Customer {
   id: string;
   accountNo: string;
   name: string;
+  /** Primary contact name, kept for quick display. */
   contact: string;
   phone: string;
+  industry?: string;
+  city?: string;
+  homeBranchId?: string;
+  accountManagerId?: string;
+  creditStatus?: CreditStatus;
+  creditLimit?: number;
+  balance?: number;
+  since?: string;
+  contacts?: Contact[];
+}
+
+export type RentalStatus2 = 'reserved' | 'active' | 'returned' | 'cancelled';
+
+export interface Rental {
+  id: string;
+  rentalNo: string;
+  customerId: string;
+  assetId: string;
+  branchId: string;
+  jobsite: string;
+  poNumber?: string;
+  createdAt: string;
+  start: string;
+  end: string; // expected return
+  returnedAt?: string;
+  status: RentalStatus2;
+  dailyRate: number;
+  /** Post-rental inspection, once the unit is back. */
+  inspection?: { date: string; result: 'pass' | 'pass_notes' | 'fail'; by: string; notes?: string };
+  /** Work order raised from the post-rental inspection, if any. */
+  workOrder?: { number: string; description: string; closedAt?: string };
+  releasedAt?: string; // back to rental-ready
+}
+
+export type IncidentType = 'breakdown' | 'damage' | 'late_return' | 'delivery' | 'billing';
+
+export interface Incident {
+  id: string;
+  ref: string;
+  customerId: string;
+  assetId?: string;
+  rentalId?: string;
+  type: IncidentType;
+  summary: string;
+  openedAt: string;
+  closedAt?: string;
+  status: 'open' | 'closed';
+  ownerId: string | null;
+  resolution?: string;
+}
+
+export type Channel = 'call' | 'email' | 'visit' | 'teams';
+
+export interface Interaction {
+  id: string;
+  customerId: string;
+  contactId?: string;
+  branchId: string;
+  userId: string;
+  at: string;
+  channel: Channel;
+  summary: string;
+}
+
+export type OppStage = 'lead' | 'quoted' | 'negotiating' | 'won' | 'lost';
+
+export interface Opportunity {
+  id: string;
+  customerId: string;
+  title: string;
+  categoryId?: string;
+  units: number;
+  value: number;
+  stage: OppStage;
+  expectedClose: string;
+  ownerId: string;
+  branchId: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface Category {
@@ -149,4 +240,8 @@ export interface DataState {
   categories: Category[];
   assets: Asset[];
   exceptions: OpsException[];
+  rentals: Rental[];
+  incidents: Incident[];
+  interactions: Interaction[];
+  opportunities: Opportunity[];
 }

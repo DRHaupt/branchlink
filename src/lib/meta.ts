@@ -1,4 +1,4 @@
-import type { ExceptionStatus, ExceptionType, Priority, Readiness, RentalStatus } from '../data/types';
+import type { Channel, CreditStatus, ExceptionStatus, ExceptionType, IncidentType, OppStage, Priority, Readiness, RentalStatus, RentalStatus2 } from '../data/types';
 
 export type Tone = 'green' | 'amber' | 'orange' | 'red' | 'blue' | 'gray' | 'violet' | 'slate';
 
@@ -63,4 +63,41 @@ export const priorityMeta: Record<Priority, { label: string; tone: Tone }> = {
   high: { label: 'High', tone: 'red' },
   medium: { label: 'Medium', tone: 'amber' },
   low: { label: 'Low', tone: 'gray' },
+};
+
+export const contractStatusMeta: Record<RentalStatus2, { label: string; tone: Tone }> = {
+  reserved: { label: 'Reserved', tone: 'slate' },
+  active: { label: 'Out on rent', tone: 'slate' },
+  returned: { label: 'Returned', tone: 'slate' },
+  cancelled: { label: 'Cancelled', tone: 'slate' },
+};
+
+export const creditMeta: Record<CreditStatus, { label: string; tone: Tone; desc: string }> = {
+  good: { label: 'Good standing', tone: 'green', desc: 'Can rent without approval.' },
+  review: { label: 'Credit review', tone: 'amber', desc: 'Near limit. New contracts need branch manager approval.' },
+  hold: { label: 'Credit hold', tone: 'red', desc: 'Over limit. No new contracts until the balance is paid down.' },
+};
+
+export const incidentTypeMeta: Record<IncidentType, { label: string }> = {
+  breakdown: { label: 'Breakdown on rent' },
+  damage: { label: 'Damage' },
+  late_return: { label: 'Late return' },
+  delivery: { label: 'Delivery issue' },
+  billing: { label: 'Billing dispute' },
+};
+
+export const channelMeta: Record<Channel, { label: string }> = {
+  call: { label: 'Call' },
+  email: { label: 'Email' },
+  visit: { label: 'Visit' },
+  teams: { label: 'Teams' },
+};
+
+export const oppStageOrder: OppStage[] = ['lead', 'quoted', 'negotiating', 'won', 'lost'];
+export const oppStageMeta: Record<OppStage, { label: string; tone: Tone }> = {
+  lead: { label: 'Lead', tone: 'slate' },
+  quoted: { label: 'Quoted', tone: 'slate' },
+  negotiating: { label: 'Negotiating', tone: 'amber' },
+  won: { label: 'Won', tone: 'green' },
+  lost: { label: 'Lost', tone: 'red' },
 };
