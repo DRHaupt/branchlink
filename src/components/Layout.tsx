@@ -7,6 +7,9 @@ import {
   ChevronDown,
   KeyRound,
   LogOut,
+  Monitor,
+  Moon,
+  Sun,
   UserCog,
   LayoutGrid,
   Menu,
@@ -25,6 +28,7 @@ import { Avatar, Modal } from './ui';
 import { useAuth } from '../auth/AuthProvider';
 import { PasswordFields } from '../auth/screens';
 import { api } from '../lib/api';
+import { getTheme, setTheme, type ThemePref } from '../lib/theme';
 import { CommandPalette } from './CommandPalette';
 import { AlertBell } from './AlertBell';
 
@@ -64,7 +68,7 @@ export function Layout() {
       <aside className="sidebar">
         <div className="brand">
           <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden>
-            <rect width="32" height="32" rx="7" fill="#1D3B5C" />
+            <rect width="32" height="32" rx="7" fill="var(--logo)" />
             <path d="M10 9h7a4 4 0 0 1 0 8h-7zM10 17h8a4 4 0 0 1 0 8h-8z" fill="none" stroke="#fff" strokeWidth="2.6" />
           </svg>
           <span>BranchLink</span>
@@ -150,6 +154,7 @@ function UserMenu() {
   const nav = useNavigate();
   const [open, setOpen] = useState(false);
   const [changing, setChanging] = useState(false);
+  const [theme, setThemeState] = useState<ThemePref>(getTheme);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -225,6 +230,25 @@ function UserMenu() {
               ))}
             </>
           )}
+          <div className="menu-sep" />
+          <div className="menu-label">Appearance</div>
+          <div className="menu-theme" role="radiogroup" aria-label="Appearance">
+            {(['system', 'light', 'dark'] as ThemePref[]).map((t) => (
+              <button
+                key={t}
+                role="radio"
+                aria-checked={theme === t}
+                className={theme === t ? 'on' : ''}
+                onClick={() => {
+                  setTheme(t);
+                  setThemeState(t);
+                }}
+              >
+                {t === 'system' ? <Monitor size={13} /> : t === 'light' ? <Sun size={13} /> : <Moon size={13} />}
+                {t === 'system' ? 'System' : t === 'light' ? 'Light' : 'Dark'}
+              </button>
+            ))}
+          </div>
           {canReset && (
             <>
               <div className="menu-sep" />

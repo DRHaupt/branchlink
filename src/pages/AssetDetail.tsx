@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ChevronLeft, Flag, MessageSquarePlus, ShieldCheck } from 'lucide-react';
+import { ChevronLeft, Flag, LogIn, LogOut, MessageSquarePlus, ShieldCheck } from 'lucide-react';
 import { useLookups, useStore } from '../data/store';
 import { Card, Empty, ExStatusPill, Freshness, KV, PageHeader, Pill, PriorityTag, ReadinessPill, RentalPill } from '../components/ui';
 import { exceptionTypeMeta, readinessMeta } from '../lib/meta';
@@ -10,6 +10,7 @@ import { ExceptionModal } from '../components/ExceptionModal';
 import { NoteModal } from '../components/NoteModal';
 import { LifecycleBar } from '../components/Lifecycle';
 import { RentalDrawer } from '../components/RentalDrawer';
+import { CheckInModal, CheckOutModal } from '../components/RentalModals';
 
 type Tab = 'overview' | 'rentals' | 'inspections' | 'service' | 'activity';
 
@@ -20,7 +21,7 @@ export function AssetDetail() {
   const [openRental, setOpenRental] = useState<string | null>(null);
   const nav = useNavigate();
   const [tab, setTab] = useState<Tab>('overview');
-  const [modal, setModal] = useState<null | 'readiness' | 'exception' | 'note'>(null);
+  const [modal, setModal] = useState<null | 'readiness' | 'exception' | 'note' | 'checkout' | 'checkin'>(null);
 
   const a = state.assets.find((x) => x.id === id);
   if (!a) {
@@ -94,6 +95,16 @@ export function AssetDetail() {
             <button className="btn" onClick={() => setModal('exception')}>
               <Flag size={14} /> Report exception
             </button>
+            {(a.rentalStatus === 'available' || a.rentalStatus === 'reserved') && (
+              <button className="btn" onClick={() => setModal('checkout')} disabled={a.readiness === 'oos' || a.readiness === 'review'}>
+                <LogOut size={14} /> Check out
+              </button>
+            )}
+            {a.rentalStatus === 'on_rent' && (
+              <button className="btn" onClick={() => setModal('checkin')}>
+                <LogIn size={14} /> Check in
+              </button>
+            )}
             <button className="btn primary" onClick={() => setModal('readiness')}>
               <ShieldCheck size={14} /> Update readiness
             </button>
@@ -378,6 +389,8 @@ export function AssetDetail() {
 
       {modal === 'readiness' && <ReadinessModal asset={a} onClose={() => setModal(null)} />}
       {modal === 'exception' && <ExceptionModal asset={a} onClose={() => setModal(null)} onCreated={(exId) => nav(`/exceptions/${exId}`)} />}
+      {modal === 'checkout' && <CheckOutModal asset={a} onClose={() => setModal(null)} />}
+      {modal === 'checkin' && <CheckInModal asset={a} onClose={() => setModal(null)} />}
       {modal === 'note' && <NoteModal asset={a} onClose={() => setModal(null)} />}
     </>
   );

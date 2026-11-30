@@ -4,6 +4,7 @@ import type { DataState, Rental } from './types';
 import { deriveAlerts } from '../lib/alerts';
 import { LOCAL_ACTIONS, reducer, type Action, type ActionMeta } from './reducer';
 import { api, ApiError } from '../lib/api';
+import { validateAction } from './validate';
 
 export type { Action } from './reducer';
 
@@ -167,6 +168,11 @@ export function DataProvider({ children, mode, onUnauthorized }: { children: Rea
       }
       const actor = cur.data.currentUserId;
       if (mode === 'local') {
+        const problem = validateAction(cur.data, action);
+        if (problem) {
+          setSyncError(`Change not saved: ${problem}`);
+          return;
+        }
         if (action.type === 'reset') send({ kind: 'hydrate', data: { ...buildSeed(), currentUserId: actor }, seq: 0 });
         // Time-based seq keeps generated ids unique across page reloads in browser-only mode.
         else send({ kind: 'apply', action, meta: { seq: Math.max(cur.seq + 1, Date.now()), at: new Date().toISOString(), actor } });

@@ -6,7 +6,7 @@ function Brand() {
   return (
     <div className="auth-brand">
       <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden>
-        <rect width="32" height="32" rx="7" fill="#1D3B5C" />
+        <rect width="32" height="32" rx="7" fill="var(--logo)" />
         <path d="M10 9h7a4 4 0 0 1 0 8h-7zM10 17h8a4 4 0 0 1 0 8h-8z" fill="none" stroke="#fff" strokeWidth="2.6" />
       </svg>
       <span>BranchLink</span>

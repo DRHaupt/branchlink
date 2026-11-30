@@ -15,6 +15,13 @@ This is the **Phase 1 release: Asset Visibility & Readiness**.
 | **Field Check** | Mobile screen for technicians: enter or scan an asset tag, set readiness with a quick reason, submit. |
 | **Data Standards** | Enterprise definitions for readiness states, rental status, exception types, branch codes and categories. |
 
+**Also in Phase 1:**
+- **Add asset:** register a new unit from the Overview or Assets page. The asset number is suggested from the category. Duplicate asset numbers and serials are refused.
+- **Check out and check in:** from the asset drawer or record.
+  - **Check out** rents an available unit to a customer, or fulfils its upcoming reservation. Customers on credit hold and units that aren't rental ready are refused.
+  - **Check in** closes the contract and records the post-rental inspection. Pass puts the unit back to Rental Ready, Pass with notes sends it to Maintenance Review, and Fail puts it Out of Service in the shop.
+- **Dark mode:** System, Light or Dark under Appearance in the user menu, remembered per browser.
+
 Readiness model: **Rental Ready**, **Rental Ready – Advisory**, **Maintenance Review Required**, **Out of Service**. Definitions live in `src/lib/meta.ts`.
 
 ## Keyboard

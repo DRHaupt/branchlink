@@ -1,6 +1,7 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ArrowDown, ArrowUp, Download, Search, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Download, Plus, Search, X } from 'lucide-react';
+import { AddAssetModal } from '../components/AddAssetModal';
 import { useLookups, useStore } from '../data/store';
 import { ReadinessPill, RentalPill } from '../components/ui';
 import { AssetDrawer } from '../components/AssetDrawer';
@@ -26,6 +27,7 @@ export function Assets() {
   const [params, setParams] = useSearchParams();
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'assetNo', dir: 1 });
   const [cursor, setCursor] = useState(0);
+  const [adding, setAdding] = useState(false);
   const tableRef = useRef<HTMLDivElement>(null);
   const filterRef = useRef<HTMLInputElement>(null);
 
@@ -193,6 +195,9 @@ export function Assets() {
           <button className="btn" onClick={exportCsv}>
             <Download size={14} /> Export
           </button>
+          <button className="btn primary" onClick={() => setAdding(true)}>
+            <Plus size={14} /> Add asset
+          </button>
         </div>
       </div>
 
@@ -321,6 +326,7 @@ export function Assets() {
         </div>
         {openAsset && <AssetDrawer asset={openAsset} onClose={() => set({ asset: null })} />}
       </div>
+      {adding && <AddAssetModal onClose={() => setAdding(false)} onCreated={(id) => set({ asset: id, q: null, view: null })} />}
       <div className="kbd-hint">
         <kbd>↑</kbd>
         <kbd>↓</kbd> move <kbd>↵</kbd> open <kbd>Esc</kbd> close <kbd>/</kbd> filter

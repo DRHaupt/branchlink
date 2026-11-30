@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useLookups, useStore } from '../data/store';
+import { Plus } from 'lucide-react';
+import { AddAssetModal } from '../components/AddAssetModal';
 import { Card, ExStatusPill, PageHeader, PriorityTag, ReadinessPill } from '../components/ui';
 import { readinessMeta, readinessOrder, exceptionTypeMeta } from '../lib/meta';
 import { daysFromNow, fmtShortDate, relativeDays } from '../lib/format';
@@ -10,6 +12,7 @@ export function Overview() {
   const { state } = useStore();
   const { branch, customer, user, asset: assetById } = useLookups();
   const nav = useNavigate();
+  const [adding, setAdding] = useState(false);
   const [region, setRegion] = useState<'all' | 'North' | 'Central' | 'South'>('all');
 
   const branchIds = useMemo(
@@ -66,13 +69,18 @@ export function Overview() {
           </>
         }
         actions={
-          <div className="seg">
-            {(['all', 'North', 'Central', 'South'] as const).map((r) => (
-              <button key={r} className={region === r ? 'on' : ''} onClick={() => setRegion(r)}>
-                {r === 'all' ? 'All regions' : r}
-              </button>
-            ))}
-          </div>
+          <>
+            <div className="seg">
+              {(['all', 'North', 'Central', 'South'] as const).map((r) => (
+                <button key={r} className={region === r ? 'on' : ''} onClick={() => setRegion(r)}>
+                  {r === 'all' ? 'All regions' : r}
+                </button>
+              ))}
+            </div>
+            <button className="btn primary" onClick={() => setAdding(true)}>
+              <Plus size={14} /> Add asset
+            </button>
+          </>
         }
       />
 
@@ -230,6 +238,7 @@ export function Overview() {
           </table>
         )}
       </Card>
+      {adding && <AddAssetModal onClose={() => setAdding(false)} onCreated={(id) => nav(`/assets?asset=${id}`)} />}
     </>
   );
 }

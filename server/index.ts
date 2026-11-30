@@ -2,6 +2,7 @@ import http from 'node:http';
 import { buildSeed, DATA_VERSION } from '../src/data/seed';
 import { LOCAL_ACTIONS, reducer, type Action, type ActionMeta } from '../src/data/reducer';
 import type { DataState, Role, User } from '../src/data/types';
+import { validateAction } from '../src/data/validate';
 import { loadState, logEvent, migrate, pool, writeAll, writeDiff, type OrderMap } from './db';
 import {
   activeAdminCount,
@@ -59,6 +60,9 @@ const ACTION_TYPES = new Set<string>([
   'removeDelivery',
   'ackAlert',
   'unackAlert',
+  'addAsset',
+  'checkOut',
+  'checkIn',
   'reset',
 ]);
 const ADMIN_ACTIONS = new Set<string>(['reset']);
@@ -150,6 +154,9 @@ function commit(action: Action, actor: string) {
       broadcast({ type: 'reload' });
       return { reload: true, seq };
     }
+    // Checked inside the queue so two people can't both pass on the same unit.
+    const problem = validateAction(state, action);
+    if (problem) throw new HttpError(400, problem);
     const next = reducer(state, action, meta);
     await writeDiff(state, next, order, { ...meta, type: action.type, action });
     state = next;
@@ -309,6 +316,7 @@ async function handleAction(req: http.IncomingMessage, res: http.ServerResponse,
     log(`action ${action.type}`, { seq, actor: ctx.account.userId });
     send(res, 200, result);
   } catch (e) {
+    if (e instanceof HttpError) throw e;
     log(`action ${action.type} failed`, { error: (e as Error).message });
     throw new HttpError(500, 'Could not save the change. Nothing was applied.');
   }

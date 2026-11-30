@@ -1,4 +1,4 @@
-import type { User, Delivery, Transfer, Asset, DataState, ExceptionStatus, Incident, Interaction, OppStage, Opportunity, OpsException, Readiness, RentalStatus } from './types';
+import type { Rental, User, Delivery, Transfer, Asset, DataState, ExceptionStatus, Incident, Interaction, OppStage, Opportunity, OpsException, Readiness, RentalStatus } from './types';
 import { readinessMeta } from '../lib/meta';
 
 // Pure, deterministic state transitions shared by the browser and the API server.
@@ -26,6 +26,9 @@ export type Action =
   | { type: 'ackAlert'; key: string }
   | { type: 'unackAlert'; key: string }
   | { type: 'upsertUser'; user: User }
+  | { type: 'addAsset'; asset: Asset }
+  | { type: 'checkOut'; assetId: string; rental: Rental; replacesReservationId?: string }
+  | { type: 'checkIn'; assetId: string; rentalId: string; hours: number; result: 'pass' | 'pass_notes' | 'fail'; notes?: string; bay?: string }
   | { type: 'switchUser'; userId: string }
   | { type: 'reset' };
 
@@ -217,6 +220,63 @@ export function reducer(state: DataState, action: Action, meta: ActionMeta): Dat
       const { [action.key]: _drop, ...rest } = state.alertAcks;
       void _drop;
       return { ...state, alertAcks: rest };
+    }
+    case 'addAsset':
+      return { ...state, assets: [...state.assets, action.asset] };
+    case 'checkOut': {
+      const r = action.rental;
+      const customer = state.customers.find((c) => c.id === r.customerId);
+      const replaced = action.replacesReservationId ? state.rentals.find((x) => x.id === action.replacesReservationId) : undefined;
+      const rental: Rental = replaced ? { ...replaced, ...r, id: replaced.id, rentalNo: replaced.rentalNo, createdAt: replaced.createdAt, status: 'active' } : { ...r, status: 'active' };
+      const rentals = replaced ? state.rentals.map((x) => (x.id === replaced.id ? rental : x)) : [...state.rentals, rental];
+      const next = updateAsset(state, action.assetId, (a) => ({
+        ...a,
+        rentalStatus: 'on_rent',
+        customerId: rental.customerId,
+        rentalNo: rental.rentalNo,
+        expectedReturn: rental.end,
+        location: rental.jobsite,
+        bay: undefined,
+        reservations: a.reservations.filter((x) => x.id !== action.replacesReservationId),
+        dataUpdatedAt: now,
+        activity: [{ id: uid('ac'), at: now, userId: me, action: 'Checked out on rental', detail: `${rental.rentalNo}, ${customer?.name ?? ''}` }, ...a.activity],
+      }));
+      return { ...next, rentals };
+    }
+    case 'checkIn': {
+      const rental = state.rentals.find((x) => x.id === action.rentalId);
+      const customer = rental ? state.customers.find((c) => c.id === rental.customerId) : undefined;
+      const by = state.users.find((u) => u.id === me)?.name ?? 'Unknown';
+      const notes = action.notes?.trim() || undefined;
+      const rentals = state.rentals.map((x) =>
+        x.id === action.rentalId
+          ? { ...x, status: 'returned' as const, returnedAt: now, inspection: { date: now, result: action.result, by, notes }, releasedAt: action.result === 'fail' ? undefined : now }
+          : x,
+      );
+      const next = updateAsset(state, action.assetId, (a) => {
+        const branch = state.branches.find((b) => b.id === a.branchId)?.name ?? '';
+        const readiness: Readiness = action.result === 'fail' ? 'oos' : action.result === 'pass_notes' ? 'review' : a.readiness === 'advisory' ? 'advisory' : 'ready';
+        return {
+          ...a,
+          rentalStatus: action.result === 'fail' ? 'in_shop' : a.reservations.length ? 'reserved' : 'available',
+          readiness,
+          readinessNote: action.result === 'pass' ? (readiness === 'advisory' ? a.readinessNote : undefined) : notes,
+          customerId: undefined,
+          rentalNo: undefined,
+          expectedReturn: undefined,
+          location: `${branch} ${action.result === 'fail' ? 'shop' : 'yard'}`,
+          bay: action.bay?.trim() || undefined,
+          hours: Math.max(a.hours, action.hours),
+          transferEligible: action.result === 'fail' ? false : a.transferEligible,
+          dataUpdatedAt: now,
+          inspections: [{ id: uid('in'), date: now, kind: 'Post-rental', result: action.result, by, notes }, ...a.inspections],
+          activity: [
+            { id: uid('ac'), at: now, userId: me, action: `Checked in from ${customer?.name ?? 'rental'}`, detail: `${rental?.rentalNo ?? ''}, inspection ${action.result === 'pass' ? 'passed' : action.result === 'pass_notes' ? 'passed with notes' : 'failed'}` },
+            ...a.activity,
+          ],
+        };
+      });
+      return { ...next, rentals };
     }
     case 'upsertUser':
       return state.users.some((u) => u.id === action.user.id)

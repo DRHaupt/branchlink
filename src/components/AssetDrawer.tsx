@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeftRight, ExternalLink, Flag, ShieldCheck, X } from 'lucide-react';
+import { ArrowLeftRight, ExternalLink, Flag, LogIn, LogOut, ShieldCheck, X } from 'lucide-react';
 import { useLookups, useStore } from '../data/store';
 import type { Asset } from '../data/types';
 import { exceptionTypeMeta, readinessMeta } from '../lib/meta';
@@ -9,12 +9,13 @@ import { ExStatusPill, ReadinessPill, RentalPill } from './ui';
 import { ReadinessModal } from './ReadinessModal';
 import { ExceptionModal } from './ExceptionModal';
 import { TransferModal } from './TransferModal';
+import { CheckInModal, CheckOutModal } from './RentalModals';
 
 export function AssetDrawer({ asset: a, onClose }: { asset: Asset; onClose: () => void }) {
   const { state } = useStore();
   const { branch, customer, category, user, rentalsByAsset } = useLookups();
   const nav = useNavigate();
-  const [modal, setModal] = useState<null | 'readiness' | 'exception' | 'transfer'>(null);
+  const [modal, setModal] = useState<null | 'readiness' | 'exception' | 'transfer' | 'checkout' | 'checkin'>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -54,7 +55,17 @@ export function AssetDrawer({ asset: a, onClose }: { asset: Asset; onClose: () =
         <p className="drawer-note">{a.readinessNote ?? readinessMeta[a.readiness].commit}</p>
 
         <div className="drawer-actions">
-          <button className="btn primary" onClick={() => setModal('readiness')}>
+          {(a.rentalStatus === 'available' || a.rentalStatus === 'reserved') && (
+            <button className="btn primary" onClick={() => setModal('checkout')} disabled={a.readiness === 'oos' || a.readiness === 'review'} title={a.readiness === 'oos' || a.readiness === 'review' ? 'Needs to be rental ready first' : 'Rent this unit out'}>
+              <LogOut size={14} /> Check out
+            </button>
+          )}
+          {a.rentalStatus === 'on_rent' && (
+            <button className="btn primary" onClick={() => setModal('checkin')}>
+              <LogIn size={14} /> Check in
+            </button>
+          )}
+          <button className={a.rentalStatus === 'available' || a.rentalStatus === 'reserved' || a.rentalStatus === 'on_rent' ? 'btn' : 'btn primary'} onClick={() => setModal('readiness')}>
             <ShieldCheck size={14} /> Update readiness
           </button>
           <button className="btn" onClick={() => setModal('exception')}>
@@ -204,6 +215,8 @@ export function AssetDrawer({ asset: a, onClose }: { asset: Asset; onClose: () =
       </div>
 
       {modal === 'readiness' && <ReadinessModal asset={a} onClose={() => setModal(null)} />}
+      {modal === 'checkout' && <CheckOutModal asset={a} onClose={() => setModal(null)} />}
+      {modal === 'checkin' && <CheckInModal asset={a} onClose={() => setModal(null)} />}
       {modal === 'transfer' && <TransferModal asset={a} onClose={() => setModal(null)} onCreated={(id) => nav(`/transfers?transfer=${id}`)} />}
       {modal === 'exception' && <ExceptionModal asset={a} onClose={() => setModal(null)} onCreated={(id) => nav(`/exceptions/${id}`)} />}
     </aside>
