@@ -18,6 +18,7 @@ import {
   ScanLine,
   Search,
   ArrowLeftRight,
+  PhoneIncoming,
   Bell,
   FileText,
   Truck,
@@ -82,6 +83,7 @@ export function Layout() {
           <div className="nav-gap" />
           <div className="nav-group">Customers</div>
           <NavItem to="/customers" icon={Users} label="Customers" />
+          <NavItem to="/call" icon={PhoneIncoming} label="Call lookup" />
           <NavItem to="/rentals" icon={FileText} label="Rentals" count={overdue} />
           <div className="nav-gap" />
           <div className="nav-group">Logistics</div>

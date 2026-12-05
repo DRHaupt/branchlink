@@ -17,13 +17,25 @@ function Footer({ onCancel, onSave, label, disabled }: { onCancel: () => void; o
   );
 }
 
-export function InteractionModal({ customer, onClose }: { customer: Customer; onClose: () => void }) {
+export function InteractionModal({
+  customer,
+  onClose,
+  initialContactId,
+  initialSummary,
+  title,
+}: {
+  customer: Customer;
+  onClose: () => void;
+  initialContactId?: string;
+  initialSummary?: string;
+  title?: string;
+}) {
   const { state, dispatch, newId } = useStore();
   const { me } = useLookups();
   const [channel, setChannel] = useState<Channel>('call');
-  const [contactId, setContactId] = useState(customer.contacts?.find((c) => c.primary)?.id ?? '');
+  const [contactId, setContactId] = useState(initialContactId ?? customer.contacts?.find((c) => c.primary)?.id ?? '');
   const [branchId, setBranchId] = useState(me.branchId);
-  const [summary, setSummary] = useState('');
+  const [summary, setSummary] = useState(initialSummary ?? '');
 
   const save = () => {
     dispatch({
@@ -43,7 +55,7 @@ export function InteractionModal({ customer, onClose }: { customer: Customer; on
   };
 
   return (
-    <Modal title={`Log interaction · ${customer.name}`} onClose={onClose} footer={<Footer onCancel={onClose} onSave={save} label="Log interaction" disabled={!summary.trim()} />}>
+    <Modal title={title ?? `Log interaction · ${customer.name}`} onClose={onClose} footer={<Footer onCancel={onClose} onSave={save} label="Log interaction" disabled={!summary.trim()} />}>
       <div className="field">
         <span className="field-label">Type</span>
         <div className="seg">

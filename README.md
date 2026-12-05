@@ -121,6 +121,30 @@ npm run dev
 | **Rentals** | Every contract, with views for out on rent, due in 7 days, overdue, reserved and recently returned. The drawer shows the equipment lifecycle: reserved, out on rent, returned, post-rental inspection, maintenance, back in fleet. |
 | **Links** | Asset records, the asset drawer and Ctrl/⌘ K all link through to the customer and contract. |
 
+## Incoming calls (3CX)
+
+**Call lookup** (`/call`) shows who is calling. It matches the number against customers' main numbers and their contacts' numbers. Any format works: `+17805552217`, `780.555.2217`, `(780) 555-2217`. The page shows:
+- the customer and which contact is calling
+- credit status and anything overdue
+- equipment on rent and coming up
+- open incidents, the last few interactions, and open opportunities
+- **Log this call**, with the contact already selected
+
+Withheld numbers and numbers with no match get their own message. The last 10 lookups are kept in that browser.
+
+**Connecting 3CX:** this works on the free 3CX.cloud plan, because it needs no CRM integration or API:
+1. In each person's 3CX web client, open Settings and find the integration option (it may be called "Open Contact URL").
+2. Turn it on and set the address to `https://<your BranchLink address>/call?number=%CallerNumber%`. The Call lookup page shows the exact address to copy.
+
+When someone answers a call, 3CX opens BranchLink with the caller's number. BranchLink only needs to be reachable from staff computers, not from the internet.
+
+Limits:
+- It fires when the call is answered, not while it rings.
+- It only works while that person has the 3CX web client open.
+- If your plan doesn't show the setting, type or paste numbers into Call lookup instead.
+
+Paid 3CX plans allow tighter connections: CRM integration on Pro, and live call events through the Call Control API on Enterprise.
+
 ## Phase 3: Dispatch and logistics
 
 | Area | What it does |

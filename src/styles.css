@@ -3035,3 +3035,83 @@ td .day-bar {
   display: block;
   height: 6px;
 }
+
+/* ---------- Incoming call ---------- */
+.caller {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+  background: var(--surface);
+  border: 1px solid var(--selected-edge);
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+}
+.caller-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--selected);
+  color: var(--accent);
+}
+.caller-name {
+  font-size: 16px;
+  font-weight: 600;
+}
+.caller-name a {
+  color: var(--text);
+}
+.caller-pills,
+.caller-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.caller-actions {
+  gap: 8px;
+}
+.caller-contact {
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+}
+.caller-contact a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.setup-steps {
+  margin: 0 0 10px;
+  padding-left: 18px;
+  color: var(--text-2);
+}
+.setup-steps li + li {
+  margin-top: 4px;
+}
+.setup-url {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  background: var(--surface-sunk);
+  overflow-x: auto;
+}
+.setup-url .mono {
+  flex: 1;
+}
+@media (max-width: 860px) {
+  .caller {
+    grid-template-columns: auto 1fr;
+  }
+  .caller-pills,
+  .caller-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+}

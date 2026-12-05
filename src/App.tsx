@@ -4,6 +4,7 @@ import { AuthProvider } from './auth/AuthProvider';
 import { Users } from './pages/Users';
 import { Layout } from './components/Layout';
 import { Home } from './pages/Home';
+import { Call } from './pages/Call';
 import { Assets } from './pages/Assets';
 import { AssetDetail } from './pages/AssetDetail';
 import { Availability } from './pages/Availability';
@@ -31,6 +32,7 @@ export function App() {
             <Route path="availability" element={<Availability />} />
             <Route path="exceptions" element={<Exceptions />} />
             <Route path="exceptions/:id" element={<ExceptionDetail />} />
+            <Route path="call" element={<Call />} />
             <Route path="customers" element={<Customers />} />
             <Route path="customers/:id" element={<CustomerDetail />} />
             <Route path="rentals" element={<Rentals />} />
