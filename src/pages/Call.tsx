@@ -353,31 +353,28 @@ function CallerCard({ match, number }: { match: Match; number: string }) {
   );
 }
 
-/** How to point 3CX's web client at this page. */
+/** How to have 3CX calls open this page. */
 function SetupHelp() {
   const url = `${window.location.origin}/call?number=%CallerNumber%`;
   const [copied, setCopied] = useState(false);
   return (
-    <Card title="Open this page automatically from 3CX">
-      <ol className="setup-steps">
-        <li>In the 3CX web client, open Settings and look for Integration (the option may be called "Open Contact URL").</li>
-        <li>Turn it on and paste this address:</li>
-      </ol>
+    <Card title="Open this page automatically when a call comes in">
+      <p style={{ marginTop: 0 }}>
+        <span className="strong-name">Free 3CX plan:</span> install the BranchLink caller ID extension in Chrome or Edge. While your 3CX web client is open, it opens this
+        page with the caller's number for each incoming call. Ask your administrator for the extension folder and follow its install steps.
+      </p>
+      <p>
+        <span className="strong-name">3CX plans with integrations:</span> in the 3CX web client settings, turn on "Open Contact URL" and paste this address:
+      </p>
       <div className="setup-url">
         <span className="mono">{url}</span>
-        <button
-          className="icon-btn"
-          aria-label="Copy address"
-          title="Copy"
-          onClick={() => navigator.clipboard?.writeText(url).then(() => setCopied(true))}
-        >
+        <button className="icon-btn" aria-label="Copy address" title="Copy" onClick={() => navigator.clipboard?.writeText(url).then(() => setCopied(true))}>
           <Copy size={14} />
         </button>
         {copied && <span className="muted small">Copied</span>}
       </div>
       <p className="muted small" style={{ marginBottom: 0 }}>
-        When you answer a call, 3CX opens this page with the caller's number and BranchLink shows who it is. Each person sets this once in their own web client, and the
-        web client needs to be open. If your 3CX plan doesn't offer the setting, type numbers in the box above instead.
+        Either way, you can always type or paste a number in the box above.
       </p>
     </Card>
   );

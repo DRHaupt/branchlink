@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>BranchLink caller ID for 3CX</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <main>
+      <h1>BranchLink caller ID for 3CX</h1>
+      <p class="lead">When a call rings in your 3CX web client, this opens the caller's customer record in BranchLink.</p>
+
+      <form id="form">
+        <label>
+          <span>3CX web client address</span>
+          <input id="pbx" type="url" placeholder="https://yourcompany.3cx.ca" required />
+          <small>Open your 3CX web client and copy the address up to the first "/" after the domain.</small>
+        </label>
+        <label>
+          <span>BranchLink address</span>
+          <input id="bl" type="url" placeholder="http://branchlink.yourcompany.local" required />
+          <small>The address you use to open BranchLink.</small>
+        </label>
+        <label class="check">
+          <input id="reuse" type="checkbox" checked />
+          <span>Reuse one BranchLink call tab instead of opening a new tab for every call</span>
+        </label>
+        <div class="row">
+          <button type="submit" class="primary">Save</button>
+          <button type="button" id="test">Test with a sample call</button>
+          <span id="status" role="status"></span>
+        </div>
+      </form>
+
+      <section>
+        <h2>Before it works</h2>
+        <ol>
+          <li>Allow notifications for the 3CX web client when your browser asks. The extension reads the incoming-call notification.</li>
+          <li>Keep the 3CX web client open in a tab (it can be in the background).</li>
+          <li>Reload the 3CX web client tab once after saving.</li>
+        </ol>
+      </section>
+
+      <section>
+        <h2>Recent calls detected</h2>
+        <table>
+          <thead>
+            <tr><th>Time</th><th>Number</th><th>Found in</th></tr>
+          </thead>
+          <tbody id="log"></tbody>
+        </table>
+        <p id="empty" class="muted">Nothing detected yet. Ask someone to call you, or use the test button.</p>
+      </section>
+    </main>
+    <script src="options.js"></script>
+  </body>
+</html>

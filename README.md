@@ -132,7 +132,9 @@ npm run dev
 
 Withheld numbers and numbers with no match get their own message. The last 10 lookups are kept in that browser.
 
-**Connecting 3CX:** this works on the free 3CX.cloud plan, because it needs no CRM integration or API:
+**Free 3CX plan (no integrations):** use the browser extension in `extension/branchlink-3cx`. When someone has the 3CX web client open in Chrome or Edge, the extension reads the incoming-call notification and opens Call lookup with the number. It reuses one tab and ignores internal calls. Install steps are in [extension/branchlink-3cx/README.md](extension/branchlink-3cx/README.md).
+
+**3CX plans with "Open Contact URL":**
 1. In each person's 3CX web client, open Settings and find the integration option (it may be called "Open Contact URL").
 2. Turn it on and set the address to `https://<your BranchLink address>/call?number=%CallerNumber%`. The Call lookup page shows the exact address to copy.
 

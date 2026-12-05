@@ -1,0 +1,44 @@
+:root {
+  color-scheme: light dark;
+  --text: #111827;
+  --muted: #6b7280;
+  --border: #e5e7eb;
+  --surface: #ffffff;
+  --canvas: #f8f9fa;
+  --accent: #1d4ed8;
+  --ok: #047857;
+  --err: #b91c1c;
+  font: 13px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --text: #e7e9ec;
+    --muted: #8d949e;
+    --border: #272c34;
+    --surface: #15181d;
+    --canvas: #0e1014;
+    --accent: #3d7bf0;
+    --ok: #6ee7b7;
+    --err: #fca5a5;
+  }
+}
+body { margin: 0; background: var(--canvas); color: var(--text); }
+main { max-width: 640px; margin: 40px auto; padding: 0 16px; }
+h1 { font-size: 18px; margin: 0 0 4px; }
+h2 { font-size: 13px; margin: 0 0 8px; }
+.lead, .muted, small { color: var(--muted); }
+form, section { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin-top: 16px; }
+label { display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; }
+label span { font-weight: 500; font-size: 12px; }
+label.check { flex-direction: row; align-items: center; gap: 8px; }
+label.check span { font-weight: 400; font-size: 13px; }
+input[type='url'] { height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+button { height: 32px; padding: 0 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; font-weight: 500; cursor: pointer; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+#status.ok { color: var(--ok); }
+#status.err { color: var(--err); }
+ol { margin: 0; padding-left: 18px; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+th { font-weight: 500; color: var(--muted); font-size: 12px; }
