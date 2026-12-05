@@ -7,7 +7,7 @@ This is the **Phase 1 release: Asset Visibility & Readiness**.
 
 | Area | What it does |
 | --- | --- |
-| **Overview** | Fleet readiness by branch, returns due, open exceptions, assets that need sign-off before commitment. Filter by region. |
+| **Dashboard** | One per role, chosen by who is signed in. **Operations:** fleet readiness by branch, returns due, open exceptions, units needing sign-off. **Branch:** what goes out and comes back in the next 3 days (check out and check in from there), what's ready to commit by type, transfers, branch alerts. **Maintenance:** review queue (soonest booking first), out-of-service units already booked, inspections and services coming due, returns to inspect. **Dispatch:** today's run, jobs needing a truck, transfers on the road, truck capacity for the week. Administrators can switch between all four; branch-scoped dashboards have a branch picker. |
 | **Assets** | Enterprise asset registry. Search and filter by branch, category, readiness, rental status. Sortable, CSV export. |
 | **Asset record** | Answers the eight core questions (where, available, ready, who, returning, maintenance, deliverable, responsible) plus reservations, inspections, service history and an activity log. Update readiness, report exceptions, add notes, set transfer eligibility. |
 | **Availability** | Cross-branch availability for a type and rental window, by branch, with transfer eligibility. No calls to other branches needed. |

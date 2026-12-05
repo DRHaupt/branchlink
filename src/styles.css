@@ -3022,3 +3022,16 @@ a.stat:hover {
 .drawer-actions {
   flex-wrap: wrap;
 }
+
+/* ---------- Role dashboards ---------- */
+.alert-compact {
+  padding: 9px 16px;
+  grid-template-columns: 10px 1fr;
+}
+.alert-compact .alert-mark {
+  margin-top: 6px;
+}
+td .day-bar {
+  display: block;
+  height: 6px;
+}

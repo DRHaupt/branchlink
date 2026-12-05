@@ -8,7 +8,7 @@ import { readinessMeta, readinessOrder, exceptionTypeMeta } from '../lib/meta';
 import { daysFromNow, fmtShortDate, relativeDays } from '../lib/format';
 import type { Readiness } from '../data/types';
 
-export function Overview() {
+export function Overview({ switcher }: { switcher?: React.ReactNode } = {}) {
   const { state } = useStore();
   const { branch, customer, user, asset: assetById } = useLookups();
   const nav = useNavigate();
@@ -62,7 +62,7 @@ export function Overview() {
   return (
     <>
       <PageHeader
-        title="Overview"
+        title="Operations overview"
         meta={
           <>
             {new Date().toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric' })}
@@ -70,13 +70,14 @@ export function Overview() {
         }
         actions={
           <>
-            <div className="seg">
+            {switcher}
+            <select className="select" value={region} onChange={(e) => setRegion(e.target.value as typeof region)} aria-label="Region">
               {(['all', 'North', 'Central', 'South'] as const).map((r) => (
-                <button key={r} className={region === r ? 'on' : ''} onClick={() => setRegion(r)}>
-                  {r === 'all' ? 'All regions' : r}
-                </button>
+                <option key={r} value={r}>
+                  {r === 'all' ? 'All regions' : `${r} region`}
+                </option>
               ))}
-            </div>
+            </select>
             <button className="btn primary" onClick={() => setAdding(true)}>
               <Plus size={14} /> Add asset
             </button>

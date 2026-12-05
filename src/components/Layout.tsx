@@ -74,7 +74,7 @@ export function Layout() {
           <span>BranchLink</span>
         </div>
         <nav className="nav" aria-label="Main">
-          <NavItem to="/" end icon={LayoutGrid} label="Overview" />
+          <NavItem to="/" end icon={LayoutGrid} label="Dashboard" />
           <NavItem to="/assets" icon={Boxes} label="Assets" />
           <NavItem to="/availability" icon={Network} label="Availability" />
           <NavItem to="/exceptions" icon={AlertTriangle} label="Exceptions" count={openExceptions} />

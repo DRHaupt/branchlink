@@ -13,7 +13,7 @@ type Item =
   | { kind: 'contract'; id: string; to: string; primary: string; secondary: string };
 
 const pages: Extract<Item, { kind: 'page' }>[] = [
-  { kind: 'page', id: 'p-overview', label: 'Overview', to: '/', icon: LayoutGrid },
+  { kind: 'page', id: 'p-overview', label: 'Dashboard', to: '/', icon: LayoutGrid },
   { kind: 'page', id: 'p-assets', label: 'Assets', to: '/assets', icon: Boxes },
   { kind: 'page', id: 'p-avail', label: 'Availability', to: '/availability', icon: Network },
   { kind: 'page', id: 'p-ex', label: 'Exceptions', to: '/exceptions', icon: AlertTriangle },

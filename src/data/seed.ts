@@ -16,7 +16,7 @@ import type {
   User,
 } from './types';
 
-export const DATA_VERSION = 12;
+export const DATA_VERSION = 13;
 
 // Deterministic PRNG so every install starts from the same fleet.
 function mulberry32(seed: number) {
@@ -197,7 +197,9 @@ export function buildSeed(now = Date.now()): DataState {
         'Damaged on rent – insurance claim open',
       ]);
 
-    const branchId = rentalStatus === 'in_transit' ? pick(branchWeights) : homeBranchId;
+    let branchId = rentalStatus === 'in_transit' ? pick(branchWeights) : homeBranchId;
+    // A unit in transit is always heading to a different branch.
+    if (rentalStatus === 'in_transit' && branchId === homeBranchId) branchId = branches[(branches.findIndex((b) => b.id === homeBranchId) + 1) % branches.length].id;
     const homeBranch = branches.find((b) => b.id === homeBranchId)!;
     const curBranch = branches.find((b) => b.id === branchId)!;
 

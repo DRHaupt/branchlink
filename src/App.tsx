@@ -3,7 +3,7 @@ import { DataProvider } from './data/store';
 import { AuthProvider } from './auth/AuthProvider';
 import { Users } from './pages/Users';
 import { Layout } from './components/Layout';
-import { Overview } from './pages/Overview';
+import { Home } from './pages/Home';
 import { Assets } from './pages/Assets';
 import { AssetDetail } from './pages/AssetDetail';
 import { Availability } from './pages/Availability';
@@ -25,7 +25,7 @@ export function App() {
       <BrowserRouter>
         <Routes>
           <Route element={<Layout />}>
-            <Route index element={<Overview />} />
+            <Route index element={<Home />} />
             <Route path="assets" element={<Assets />} />
             <Route path="assets/:id" element={<AssetDetail />} />
             <Route path="availability" element={<Availability />} />
