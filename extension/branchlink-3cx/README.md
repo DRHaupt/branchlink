@@ -4,9 +4,12 @@ Opens BranchLink's **Call lookup** page with the caller's number when a call com
 
 ## How it detects a call
 
-1. **Desktop notification (main method).** When 3CX shows its incoming-call notification, the extension reads the number from it. The notification is still shown as normal.
-2. **Page text (backup).** It watches the 3CX web client for visible text such as "Incoming call" next to a phone number.
-3. **Tab title (backup).** It checks the tab title for the same pattern.
+It reacts only to text that says a call is **incoming**, never to "Call ended" or "Missed", and only when an external number (10 or more digits) is shown.
+
+1. **Notification.** When the 3CX page shows its incoming-call notification (the one with Answer and Decline), the extension reads the number from it. The notification itself is unchanged.
+2. **Messages to and from 3CX's service worker.** It reads these for the same information.
+3. **Incoming-call box on the page.** It watches for the box being added or shown. Anything already on screen when the page loads, such as call history, is ignored.
+4. **Tab title.** It checks this too.
 
 It ignores internal calls between extensions (fewer than 10 digits). Repeats of the same number within 30 seconds are also ignored. It only runs on the 3CX address you enter, and you grant that access when you save.
 
@@ -22,6 +25,14 @@ It ignores internal calls between extensions (fewer than 10 digits). Repeats of 
 6. Click **Test with a sample call**. BranchLink should open on the Call lookup page.
 
 To roll it out to many computers without Developer mode, package it and deploy it with Chrome or Edge group policy.
+
+## If it doesn't open BranchLink
+
+1. Open the extension settings. **Connection** should say "Connected to the 3CX web client". If it doesn't, the 3CX address doesn't exactly match the one in your browser bar (for example `https://1251.3cx.cloud`). Fix it, click **Save**, and reload the 3CX tab.
+2. Tick **Record what the extension sees**, reload the 3CX tab, and take a test call from an outside number.
+3. Click **Copy diagnostics** and send the result to whoever supports BranchLink. It shows what the extension saw and why it did or didn't open BranchLink.
+
+If the log stays empty during a call, 3CX is showing its notification from its background service worker, where extensions can't read it. In that case detection relies on the incoming-call box in the 3CX tab, so keep that tab open.
 
 ## Requirements and limits
 

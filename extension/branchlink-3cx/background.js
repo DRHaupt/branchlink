@@ -1,6 +1,6 @@
 // Receives incoming-call numbers from the 3CX web client tab and shows the caller in BranchLink.
 
-const DEFAULTS = { pbxOrigin: '', branchlinkUrl: '', reuseTab: true, log: [] };
+const DEFAULTS = { pbxOrigin: '', branchlinkUrl: '', reuseTab: true, log: [], debug: false, debugLog: [], connected: null };
 
 async function settings() {
   return { ...DEFAULTS, ...(await chrome.storage.local.get(Object.keys(DEFAULTS))) };
@@ -51,6 +51,18 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.type === 'incoming' && typeof msg.number === 'string') {
     showCaller(msg.number, msg.source ?? 'unknown', { force: !!msg.test }).then(sendResponse);
     return true;
+  }
+  if (msg?.type === 'hello') {
+    chrome.storage.local.set({ connected: { at: new Date().toISOString(), url: msg.url, frame: msg.frame } });
+    return false;
+  }
+  if (msg?.type === 'debug') {
+    settings().then((s) => {
+      if (!s.debug) return;
+      const debugLog = [{ at: new Date().toISOString(), source: msg.source, text: msg.text, verdict: msg.verdict }, ...s.debugLog].slice(0, 50);
+      chrome.storage.local.set({ debugLog });
+    });
+    return false;
   }
   if (msg?.type === 'configure') {
     register(msg.pbxOrigin)

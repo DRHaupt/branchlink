@@ -42,3 +42,7 @@ ol { margin: 0; padding-left: 18px; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
 th { font-weight: 500; color: var(--muted); font-size: 12px; }
+
+.ok { color: var(--ok); }
+.err { color: var(--err); }
+#dlog td { font-size: 12px; vertical-align: top; }

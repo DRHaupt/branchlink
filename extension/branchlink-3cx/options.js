@@ -28,7 +28,66 @@ async function renderLog() {
   $('empty').hidden = log.length > 0;
 }
 
+function cell(tr, v) {
+  const td = document.createElement('td');
+  td.textContent = v;
+  tr.appendChild(td);
+}
+
+async function renderConnection() {
+  const { connected, pbxOrigin } = await chrome.storage.local.get(['connected', 'pbxOrigin']);
+  const el = $('conn');
+  if (!pbxOrigin) {
+    el.textContent = 'Not set up yet. Enter your 3CX web client address above and save.';
+    el.className = 'muted';
+  } else if (!connected || !connected.url.startsWith(pbxOrigin)) {
+    el.textContent = `No 3CX tab has connected yet. Open ${pbxOrigin} in this browser and reload the tab. If it still says this, check the address matches your browser bar exactly.`;
+    el.className = 'err';
+  } else {
+    el.textContent = `Connected to the 3CX web client (${connected.frame}), last loaded ${new Date(connected.at).toLocaleString()}.`;
+    el.className = 'ok';
+  }
+}
+
+async function renderDebug() {
+  const { debugLog = [], debug = false } = await chrome.storage.local.get(['debugLog', 'debug']);
+  $('debug').checked = debug;
+  $('dlog').innerHTML = '';
+  for (const r of debugLog) {
+    const tr = document.createElement('tr');
+    cell(tr, new Date(r.at).toLocaleTimeString());
+    cell(tr, r.source);
+    cell(tr, r.text);
+    cell(tr, r.verdict);
+    $('dlog').appendChild(tr);
+  }
+  $('dempty').hidden = debugLog.length > 0;
+}
+
+$('debug').addEventListener('change', async () => {
+  await chrome.storage.local.set({ debug: $('debug').checked });
+  $('dstatus').textContent = $('debug').checked ? 'Recording. Reload the 3CX tab, then take a test call.' : 'Stopped.';
+});
+$('clear').addEventListener('click', async () => {
+  await chrome.storage.local.set({ debugLog: [] });
+  renderDebug();
+});
+$('copy').addEventListener('click', async () => {
+  const s = await chrome.storage.local.get(['debugLog', 'connected', 'pbxOrigin']);
+  const text = [
+    `3CX address: ${s.pbxOrigin ?? 'not set'}`,
+    `Connected: ${s.connected ? `${s.connected.frame} at ${s.connected.at}` : 'never'}`,
+    `Browser: ${navigator.userAgent}`,
+    '',
+    ...(s.debugLog ?? []).map((r) => `${r.at} | ${r.source} | ${r.text} | ${r.verdict}`),
+  ].join('\n');
+  await navigator.clipboard.writeText(text);
+  $('dstatus').textContent = 'Copied.';
+});
+
 async function load() {
+  renderConnection();
+  renderDebug();
   const s = await chrome.storage.local.get(['pbxOrigin', 'branchlinkUrl', 'reuseTab']);
   $('pbx').value = s.pbxOrigin ?? '';
   $('bl').value = s.branchlinkUrl ?? '';
@@ -60,6 +119,8 @@ $('test').addEventListener('click', async () => {
 
 chrome.storage.onChanged.addListener((changes) => {
   if (changes.log) renderLog();
+  if (changes.debugLog) renderDebug();
+  if (changes.connected || changes.pbxOrigin) renderConnection();
 });
 
 load();

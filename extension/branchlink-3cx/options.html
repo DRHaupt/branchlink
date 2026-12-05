@@ -33,11 +33,17 @@
       </form>
 
       <section>
+        <h2>Connection</h2>
+        <p id="conn" class="muted">Checking…</p>
+      </section>
+
+      <section>
         <h2>Before it works</h2>
         <ol>
           <li>Allow notifications for the 3CX web client when your browser asks. The extension reads the incoming-call notification.</li>
           <li>Keep the 3CX web client open in a tab (it can be in the background).</li>
           <li>Reload the 3CX web client tab once after saving.</li>
+          <li>Keep the 3CX tab visible at least once per call if notifications aren't detected: the extension can also read the incoming-call box on the page.</li>
         </ol>
       </section>
 
@@ -50,6 +56,25 @@
           <tbody id="log"></tbody>
         </table>
         <p id="empty" class="muted">Nothing detected yet. Ask someone to call you, or use the test button.</p>
+      </section>
+      <section>
+        <h2>Diagnostics</h2>
+        <label class="check">
+          <input id="debug" type="checkbox" />
+          <span>Record what the extension sees in the 3CX tab (kept on this computer only)</span>
+        </label>
+        <div class="row">
+          <button type="button" id="copy">Copy diagnostics</button>
+          <button type="button" id="clear">Clear</button>
+          <span id="dstatus"></span>
+        </div>
+        <table>
+          <thead>
+            <tr><th>Time</th><th>From</th><th>Text seen</th><th>Result</th></tr>
+          </thead>
+          <tbody id="dlog"></tbody>
+        </table>
+        <p id="dempty" class="muted">Turn this on, then take a test call. Copy the result and send it to whoever supports BranchLink.</p>
       </section>
     </main>
     <script src="options.js"></script>

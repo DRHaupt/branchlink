@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "BranchLink caller ID for 3CX",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Opens the BranchLink customer screen when a call comes in on the 3CX web client.",
   "permissions": ["storage", "scripting", "tabs"],
   "optional_host_permissions": ["https://*/*", "http://*/*"],
