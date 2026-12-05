@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Copy, Mail, MessageSquarePlus, Phone, PhoneIncoming, Search } from 'lucide-react';
 import { useLookups, useStore } from '../data/store';
 import { Card, PageHeader, Pill, ReadinessPill } from '../components/ui';
 import { InteractionModal } from '../components/CrmModals';
+import { ContactModal, CustomerModal } from '../components/CustomerModals';
 import { creditMeta, incidentTypeMeta, oppStageMeta, channelMeta } from '../lib/meta';
 import { daysFromNow, fmtMoney, fmtShortDate, timeAgo } from '../lib/format';
 import { isOverdue } from '../lib/rentals';
@@ -108,16 +109,7 @@ export function Call() {
         </Card>
       )}
 
-      {number && !isWithheld(number) && matches.length === 0 && (
-        <Card>
-          <p style={{ margin: 0 }}>
-            No customer or contact has <span className="mono">{formatPhone(number)}</span>. It may be a new caller, or a contact whose number isn't on file yet.
-          </p>
-          <Link to="/customers" className="btn" style={{ marginTop: 12 }}>
-            Search customers
-          </Link>
-        </Card>
-      )}
+      {number && !isWithheld(number) && matches.length === 0 && <UnknownCaller number={number} />}
 
       {matches.length > 1 && !match && (
         <Card title={`${matches.length} customers share this number`} flush>
@@ -126,7 +118,7 @@ export function Call() {
               {matches.map((m) => (
                 <tr key={m.customer.id} className="clickable" onClick={() => setParams({ number, customer: m.customer.id })}>
                   <td>{m.customer.name}</td>
-                  <td className="muted">{m.contact ? `${m.contact.name}, ${m.contact.title}` : 'Main number'}</td>
+                  <td className="muted">{m.contact ? [m.contact.name, m.contact.title].filter(Boolean).join(', ') : 'Main number'}</td>
                 </tr>
               ))}
             </tbody>
@@ -185,13 +177,7 @@ function CallerCard({ match, number }: { match: Match; number: string }) {
             <Link to={`/customers/${c.id}`}>{c.name}</Link> <span className="mono muted">{c.accountNo}</span>
           </div>
           <div className="muted">
-            {match.contact ? (
-              <>
-                {match.contact.name}, {match.contact.title}
-              </>
-            ) : (
-              'Calling from the main account number'
-            )}
+            {match.contact ? [match.contact.name, match.contact.title].filter(Boolean).join(', ') : 'Calling from the main account number'}
             , <span className="mono">{formatPhone(number)}</span>
           </div>
         </div>
@@ -350,6 +336,42 @@ function CallerCard({ match, number }: { match: Match; number: string }) {
         />
       )}
     </>
+  );
+}
+
+/** No match: add the caller as a new customer, or as a contact on an existing one. */
+function UnknownCaller({ number }: { number: string }) {
+  const { state } = useStore();
+  const nav = useNavigate();
+  const [mode, setMode] = useState<null | 'customer' | 'contact'>(null);
+  const [customerId, setCustomerId] = useState('');
+  const customers = useMemo(() => [...state.customers].sort((x, y) => x.name.localeCompare(y.name)), [state.customers]);
+  const chosen = state.customers.find((c) => c.id === customerId);
+  return (
+    <Card title="Unknown caller">
+      <p style={{ marginTop: 0 }}>
+        No customer or contact has <span className="mono">{formatPhone(number)}</span>. Save the number now so BranchLink recognises them next time.
+      </p>
+      <div className="unknown-actions">
+        <button className="btn primary" onClick={() => setMode('customer')}>
+          New customer
+        </button>
+        <span className="muted">or add to</span>
+        <select className="select" value={customerId} onChange={(e) => setCustomerId(e.target.value)} aria-label="Existing customer">
+          <option value="">Choose an existing customer</option>
+          {customers.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+        <button className="btn" disabled={!chosen} onClick={() => setMode('contact')}>
+          Add as contact
+        </button>
+      </div>
+      {mode === 'customer' && <CustomerModal initialPhone={number} onClose={() => setMode(null)} onCreated={() => nav(`/call?number=${encodeURIComponent(number)}`, { replace: true })} />}
+      {mode === 'contact' && chosen && <ContactModal customer={chosen} initialPhone={number} onClose={() => setMode(null)} />}
+    </Card>
   );
 }
 

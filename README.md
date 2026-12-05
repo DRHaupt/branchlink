@@ -117,7 +117,8 @@ npm run dev
 | Area | What it does |
 | --- | --- |
 | **Customers** | Account list with on-rent and reserved counts, revenue this year, open pipeline, open incidents, last contact and credit standing. Views for accounts with equipment out, credit attention and open incidents. |
-| **Customer record** | Active and upcoming rentals, full rental history, service incidents (assign, close, reopen), branch interactions (log a call, email, visit or Teams chat), opportunities (create, move through stages) and contacts. Credit hold or review shows as a banner. |
+| **Customer record** | Edit details (name, main phone, industry, city, home branch, account manager). Add, edit and remove contacts and choose the primary one; phone numbers are stored as 403-555-0140. **New customer** on the Customers page. |
+| **Customer record (activity)** | Active and upcoming rentals, full rental history, service incidents (assign, close, reopen), branch interactions (log a call, email, visit or Teams chat), opportunities (create, move through stages) and contacts. Credit hold or review shows as a banner. |
 | **Rentals** | Every contract, with views for out on rent, due in 7 days, overdue, reserved and recently returned. The drawer shows the equipment lifecycle: reserved, out on rent, returned, post-rental inspection, maintenance, back in fleet. |
 | **Links** | Asset records, the asset drawer and Ctrl/⌘ K all link through to the customer and contract. |
 
@@ -130,7 +131,7 @@ npm run dev
 - open incidents, the last few interactions, and open opportunities
 - **Log this call**, with the contact already selected
 
-Withheld numbers and numbers with no match get their own message. The last 10 lookups are kept in that browser.
+Withheld numbers get their own message. For a number with no match, you can add the caller as a new customer or as a contact on an existing one, so they're recognised next time. The last 10 lookups are kept in that browser.
 
 **Free 3CX plan (no integrations):** use the browser extension in `extension/branchlink-3cx`. When someone has the 3CX web client open in Chrome or Edge, the extension reads the incoming-call notification and opens Call lookup with the number. It reuses one tab and ignores internal calls. Install steps are in [extension/branchlink-3cx/README.md](extension/branchlink-3cx/README.md).
 

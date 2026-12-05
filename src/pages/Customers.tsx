@@ -1,6 +1,7 @@
-import { useDeferredValue, useMemo } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Search, X } from 'lucide-react';
+import { Plus, Search, X } from 'lucide-react';
+import { CustomerModal } from '../components/CustomerModals';
 import { useLookups, useStore } from '../data/store';
 import { Pill } from '../components/ui';
 import { creditMeta } from '../lib/meta';
@@ -33,6 +34,7 @@ export function Customers() {
   const { branch, user } = useLookups();
   const nav = useNavigate();
   const [params, setParams] = useSearchParams();
+  const [adding, setAdding] = useState(false);
   const q = params.get('q') ?? '';
   const dq = useDeferredValue(q);
   const view = (params.get('view') as ViewKey) || 'all';
@@ -114,7 +116,13 @@ export function Customers() {
     <div className="workspace">
       <div className="ws-head">
         <h1>Customers</h1>
+        <div className="ws-actions">
+          <button className="btn primary" onClick={() => setAdding(true)}>
+            <Plus size={14} /> New customer
+          </button>
+        </div>
       </div>
+      {adding && <CustomerModal onClose={() => setAdding(false)} onCreated={(id) => nav(`/customers/${id}`)} />}
 
       <div className="viewtabs" role="tablist" aria-label="Views">
         {views.map((v) => (

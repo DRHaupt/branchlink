@@ -1,5 +1,16 @@
 import type { Action } from './reducer';
-import type { DataState } from './types';
+import type { Contact, DataState } from './types';
+
+const digits = (v: string) => v.replace(/\D/g, '').length;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function contactProblem(ct: Contact): string | null {
+  if (!ct.name?.trim() || ct.name.trim().length < 2) return 'Enter the contact name.';
+  if (!ct.phone?.trim() && !ct.email?.trim()) return 'Enter a phone number or an email for the contact.';
+  if (ct.phone?.trim() && digits(ct.phone) < 10) return 'Enter the contact phone number with area code.';
+  if (ct.email?.trim() && !EMAIL.test(ct.email.trim())) return 'Enter a valid email address.';
+  return null;
+}
 
 /**
  * Business rules checked before an action is applied, on the server (which
@@ -41,6 +52,41 @@ export function validateAction(s: DataState, action: Action): string | null {
       if (a.rentalStatus !== 'on_rent' || r.status !== 'active' || r.assetId !== a.id) return `${a.assetNo} isn't out on that contract.`;
       if (action.result !== 'pass' && !action.notes?.trim()) return 'Describe what the inspection found.';
       if (!Number.isFinite(action.hours) || action.hours < a.hours) return `Hour meter can't go below ${a.hours}.`;
+      return null;
+    }
+    case 'addCustomer': {
+      const c = action.customer;
+      if (!c.name?.trim() || c.name.trim().length < 2) return 'Enter the customer name.';
+      if (s.customers.some((x) => x.name.trim().toLowerCase() === c.name.trim().toLowerCase())) return `${c.name.trim()} is already a customer.`;
+      if (s.customers.some((x) => x.accountNo === c.accountNo)) return `Account ${c.accountNo} already exists.`;
+      if (c.phone && digits(c.phone) < 10) return 'Enter the main phone number with area code.';
+      if (c.homeBranchId && !s.branches.some((b) => b.id === c.homeBranchId)) return 'Choose a home branch.';
+      for (const ct of c.contacts ?? []) {
+        const p = contactProblem(ct);
+        if (p) return p;
+      }
+      return null;
+    }
+    case 'updateCustomer': {
+      const c = s.customers.find((x) => x.id === action.id);
+      if (!c) return 'Customer not found.';
+      const { name, phone, homeBranchId, accountManagerId } = action.patch;
+      if (name !== undefined) {
+        if (name.trim().length < 2) return 'Enter the customer name.';
+        if (s.customers.some((x) => x.id !== c.id && x.name.trim().toLowerCase() === name.trim().toLowerCase())) return `${name.trim()} is already a customer.`;
+      }
+      if (phone !== undefined && phone && digits(phone) < 10) return 'Enter the main phone number with area code.';
+      if (homeBranchId !== undefined && !s.branches.some((b) => b.id === homeBranchId)) return 'Choose a home branch.';
+      if (accountManagerId && !s.users.some((u) => u.id === accountManagerId)) return 'Choose an account manager.';
+      return null;
+    }
+    case 'saveContact': {
+      if (!s.customers.some((x) => x.id === action.customerId)) return 'Customer not found.';
+      return contactProblem(action.contact);
+    }
+    case 'removeContact': {
+      const c = s.customers.find((x) => x.id === action.customerId);
+      if (!c || !c.contacts?.some((x) => x.id === action.contactId)) return 'Contact not found.';
       return null;
     }
     default:

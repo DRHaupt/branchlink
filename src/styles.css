@@ -3115,3 +3115,26 @@ td .day-bar {
     justify-content: flex-start;
   }
 }
+
+/* ---------- Customer and contact editing ---------- */
+.form-section {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  margin: 4px 0 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.card-links {
+  display: inline-flex;
+  gap: 12px;
+}
+.unknown-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.unknown-actions .select {
+  min-width: 220px;
+}

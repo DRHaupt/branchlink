@@ -72,7 +72,7 @@ export function InteractionModal({
             <option value="">No specific contact</option>
             {customer.contacts?.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.name}, {c.title}
+                {[c.name, c.title].filter(Boolean).join(', ')}
               </option>
             ))}
           </select>

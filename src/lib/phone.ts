@@ -26,3 +26,9 @@ export function samePhone(a: string, b: string) {
   if (!x || !y) return false;
   return x.length >= 10 && y.length >= 10 ? x.slice(-10) === y.slice(-10) : x === y;
 }
+
+/** Store numbers one way: "403-555-0140" for North American numbers, otherwise as typed. */
+export function tidyPhone(raw: string) {
+  const n = normalizePhone(raw);
+  return n.length === 10 ? `${n.slice(0, 3)}-${n.slice(3, 6)}-${n.slice(6)}` : raw.trim();
+}

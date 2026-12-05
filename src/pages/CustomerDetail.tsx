@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { AlertCircle, ChevronLeft, Mail, MessageSquarePlus, Phone, Plus } from 'lucide-react';
+import { AlertCircle, ChevronLeft, Mail, MessageSquarePlus, Pencil, Phone, Plus, Trash2 } from 'lucide-react';
 import { useLookups, useStore } from '../data/store';
 import { Avatar, Card, Empty, PageHeader, Pill } from '../components/ui';
 import { LifecycleBar } from '../components/Lifecycle';
 import { RentalDrawer } from '../components/RentalDrawer';
+import { ContactModal, CustomerModal } from '../components/CustomerModals';
 import { CloseIncidentModal, IncidentModal, InteractionModal, OpportunityModal } from '../components/CrmModals';
 import { channelMeta, contractStatusMeta, creditMeta, incidentTypeMeta, oppStageMeta, oppStageOrder } from '../lib/meta';
 import { fmtDate, fmtDateTime, fmtMoney, fmtShortDate, timeAgo } from '../lib/format';
 import { contractValue, isOverdue } from '../lib/rentals';
-import type { OppStage, Rental } from '../data/types';
+import type { Contact, OppStage, Rental } from '../data/types';
 
 type Tab = 'overview' | 'rentals' | 'incidents' | 'interactions' | 'opportunities' | 'contacts';
 
@@ -18,7 +19,8 @@ export function CustomerDetail() {
   const { state, dispatch } = useStore();
   const { customer, branch, user, asset, rentalsByCustomer, category } = useLookups();
   const [tab, setTab] = useState<Tab>('overview');
-  const [modal, setModal] = useState<null | 'interaction' | 'opportunity' | 'incident'>(null);
+  const [modal, setModal] = useState<null | 'interaction' | 'opportunity' | 'incident' | 'details' | 'newContact'>(null);
+  const [editingContact, setEditingContact] = useState<Contact | null>(null);
   const [openRental, setOpenRental] = useState<Rental | null>(null);
   const [closing, setClosing] = useState<{ id: string; ref: string } | null>(null);
   const [rentalFilter, setRentalFilter] = useState<'all' | 'active' | 'reserved' | 'returned'>('all');
@@ -135,6 +137,9 @@ export function CustomerDetail() {
         }
         actions={
           <>
+            <button className="btn" onClick={() => setModal('details')}>
+              <Pencil size={14} /> Edit details
+            </button>
             <button className="btn" onClick={() => setModal('incident')}>
               <AlertCircle size={14} /> Report incident
             </button>
@@ -202,7 +207,20 @@ export function CustomerDetail() {
             </Card>
           </div>
           <div className="col">
-            <Card title="Contacts">
+            <Card
+              title="Contacts"
+              actions={
+                <span className="card-links">
+                  <button className="link-btn" onClick={() => setModal('newContact')}>
+                    Add
+                  </button>
+                  <button className="link-btn" onClick={() => setTab('contacts')}>
+                    Manage
+                  </button>
+                </span>
+              }
+            >
+              {!c.contacts?.length && <div className="empty">No contacts yet. Add the people you deal with.</div>}
               <ul className="contact-list">
                 {c.contacts?.slice(0, 3).map((ct) => (
                   <li key={ct.id}>
@@ -212,12 +230,16 @@ export function CustomerDetail() {
                       <div className="muted small">{ct.title}</div>
                     </div>
                     <div className="contact-links">
-                      <a href={`tel:${ct.phone}`} className="icon-btn" title={ct.phone} aria-label={`Call ${ct.name}`}>
-                        <Phone size={14} />
-                      </a>
-                      <a href={`mailto:${ct.email}`} className="icon-btn" title={ct.email} aria-label={`Email ${ct.name}`}>
-                        <Mail size={14} />
-                      </a>
+                      {ct.phone && (
+                        <a href={`tel:${ct.phone}`} className="icon-btn" title={ct.phone} aria-label={`Call ${ct.name}`}>
+                          <Phone size={14} />
+                        </a>
+                      )}
+                      {ct.email && (
+                        <a href={`mailto:${ct.email}`} className="icon-btn" title={ct.email} aria-label={`Email ${ct.name}`}>
+                          <Mail size={14} />
+                        </a>
+                      )}
                     </div>
                   </li>
                 ))}
@@ -438,34 +460,58 @@ export function CustomerDetail() {
       )}
 
       {tab === 'contacts' && (
-        <Card flush>
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Title</th>
-                <th>Phone</th>
-                <th>Email</th>
-              </tr>
-            </thead>
-            <tbody>
-              {c.contacts?.map((ct) => (
-                <tr key={ct.id}>
-                  <td>
-                    {ct.name}
-                    {ct.primary && <span className="tag">Primary</span>}
-                  </td>
-                  <td className="muted">{ct.title}</td>
-                  <td className="mono">
-                    <a href={`tel:${ct.phone}`}>{ct.phone}</a>
-                  </td>
-                  <td>
-                    <a href={`mailto:${ct.email}`}>{ct.email}</a>
-                  </td>
+        <Card
+          flush
+          title={`Contacts (${c.contacts?.length ?? 0})`}
+          actions={
+            <button className="btn" onClick={() => setModal('newContact')}>
+              <Plus size={14} /> Add contact
+            </button>
+          }
+        >
+          {!c.contacts?.length ? (
+            <div className="empty">No contacts yet. Add the people you deal with so BranchLink can recognise them when they call.</div>
+          ) : (
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Title</th>
+                  <th>Phone</th>
+                  <th>Email</th>
+                  <th />
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {c.contacts.map((ct) => (
+                  <tr key={ct.id}>
+                    <td>
+                      {ct.name}
+                      {ct.primary && <span className="tag">Primary</span>}
+                    </td>
+                    <td className="muted">{ct.title || '–'}</td>
+                    <td className="mono">{ct.phone ? <a href={`tel:${ct.phone}`}>{ct.phone}</a> : <span className="faint">–</span>}</td>
+                    <td>{ct.email ? <a href={`mailto:${ct.email}`}>{ct.email}</a> : <span className="faint">–</span>}</td>
+                    <td className="num nowrap">
+                      <button className="icon-btn" title="Edit contact" aria-label={`Edit ${ct.name}`} onClick={() => setEditingContact(ct)}>
+                        <Pencil size={14} />
+                      </button>
+                      <button
+                        className="icon-btn"
+                        title="Remove contact"
+                        aria-label={`Remove ${ct.name}`}
+                        onClick={() => {
+                          if (confirm(`Remove ${ct.name} from ${c.name}? Past interactions stay on the record.`)) dispatch({ type: 'removeContact', customerId: c.id, contactId: ct.id });
+                        }}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </Card>
       )}
 
@@ -475,6 +521,9 @@ export function CustomerDetail() {
       {modal === 'interaction' && <InteractionModal customer={c} onClose={() => setModal(null)} />}
       {modal === 'opportunity' && <OpportunityModal customer={c} onClose={() => setModal(null)} />}
       {modal === 'incident' && <IncidentModal customer={c} onClose={() => setModal(null)} />}
+      {modal === 'details' && <CustomerModal customer={c} onClose={() => setModal(null)} />}
+      {modal === 'newContact' && <ContactModal customer={c} onClose={() => setModal(null)} />}
+      {editingContact && <ContactModal customer={c} contact={editingContact} onClose={() => setEditingContact(null)} />}
       {closing && (
         <CloseIncidentModal
           incidentRef={closing.ref}

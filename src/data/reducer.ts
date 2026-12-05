@@ -1,4 +1,4 @@
-import type { Rental, User, Delivery, Transfer, Asset, DataState, ExceptionStatus, Incident, Interaction, OppStage, Opportunity, OpsException, Readiness, RentalStatus } from './types';
+import type { Contact, Customer, Rental, User, Delivery, Transfer, Asset, DataState, ExceptionStatus, Incident, Interaction, OppStage, Opportunity, OpsException, Readiness, RentalStatus } from './types';
 import { readinessMeta } from '../lib/meta';
 
 // Pure, deterministic state transitions shared by the browser and the API server.
@@ -12,6 +12,10 @@ export type Action =
   | { type: 'setExceptionStatus'; id: string; status: ExceptionStatus; resolution?: string }
   | { type: 'commentException'; id: string; text: string }
   | { type: 'logInteraction'; interaction: Interaction }
+  | { type: 'addCustomer'; customer: Customer }
+  | { type: 'updateCustomer'; id: string; patch: Partial<Pick<Customer, 'name' | 'phone' | 'industry' | 'city' | 'homeBranchId' | 'accountManagerId'>> }
+  | { type: 'saveContact'; customerId: string; contact: Contact }
+  | { type: 'removeContact'; customerId: string; contactId: string }
   | { type: 'addOpportunity'; opportunity: Opportunity }
   | { type: 'setOppStage'; id: string; stage: OppStage }
   | { type: 'addIncident'; incident: Incident }
@@ -138,6 +142,35 @@ export function reducer(state: DataState, action: Action, meta: ActionMeta): Dat
         ...e,
         events: [...e.events, { id: uid('ev'), at: now, userId: me, kind: 'comment', text: action.text }],
       }), now);
+    case 'addCustomer':
+      return { ...state, customers: [...state.customers, action.customer] };
+    case 'updateCustomer':
+      return { ...state, customers: state.customers.map((c) => (c.id === action.id ? { ...c, ...action.patch } : c)) };
+    case 'saveContact':
+      return {
+        ...state,
+        customers: state.customers.map((c) => {
+          if (c.id !== action.customerId) return c;
+          const list = c.contacts ?? [];
+          const exists = list.some((x) => x.id === action.contact.id);
+          let contacts = exists ? list.map((x) => (x.id === action.contact.id ? action.contact : x)) : [...list, action.contact];
+          // Exactly one primary contact: the one just marked, or the first if none is.
+          if (action.contact.primary) contacts = contacts.map((x) => ({ ...x, primary: x.id === action.contact.id }));
+          if (!contacts.some((x) => x.primary) && contacts.length) contacts = contacts.map((x, i) => ({ ...x, primary: i === 0 }));
+          const primary = contacts.find((x) => x.primary);
+          return { ...c, contacts, contact: primary?.name ?? c.contact };
+        }),
+      };
+    case 'removeContact':
+      return {
+        ...state,
+        customers: state.customers.map((c) => {
+          if (c.id !== action.customerId) return c;
+          let contacts = (c.contacts ?? []).filter((x) => x.id !== action.contactId);
+          if (contacts.length && !contacts.some((x) => x.primary)) contacts = contacts.map((x, i) => ({ ...x, primary: i === 0 }));
+          return { ...c, contacts, contact: contacts.find((x) => x.primary)?.name ?? '' };
+        }),
+      };
     case 'logInteraction':
       return { ...state, interactions: [action.interaction, ...state.interactions] };
     case 'addOpportunity':
