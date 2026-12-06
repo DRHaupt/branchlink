@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { CalendarClock, Check, Truck as TruckIcon, X } from 'lucide-react';
+import { CalendarClock, Check, Pencil, Trash2, Truck as TruckIcon, X } from 'lucide-react';
+import { useAuth } from '../auth/AuthProvider';
+import { validateAction } from '../data/validate';
 import { useLookups, useStore } from '../data/store';
 import { Field, Modal, Pill, ReadinessPill } from '../components/ui';
 import { ConfidencePill, DeliverySummary, FactorList } from '../components/Confidence';
 import { dayKey, windows } from '../data/seedDispatch';
 import { checkDelivery, fmtHours, suggestSlot, truckLoad } from '../lib/confidence';
-import type { Delivery, DeliveryKind, DeliveryStatus, Rental } from '../data/types';
+import type { Delivery, DeliveryKind, DeliveryStatus, Rental, Truck, TruckKind } from '../data/types';
 import type { Tone } from '../lib/meta';
 import { fmtShortDate } from '../lib/format';
 
@@ -34,6 +36,9 @@ export function Dispatch() {
   const today = dayKey(Date.now());
   const date = params.get('date') ?? today;
   const jobId = params.get('job');
+  const [trucksOpen, setTrucksOpen] = useState(false);
+  const auth = useAuth();
+  const isAdmin = auth.mode === 'server' ? !!auth.me?.isAdmin : true;
   const [scheduling, setScheduling] = useState<{ rental: Rental; kind: DeliveryKind; existing?: Delivery } | null>(null);
 
   const set = (patch: Record<string, string | null>) =>
@@ -105,6 +110,11 @@ export function Dispatch() {
       <div className="page-header">
         <h1>Dispatch</h1>
         <div className="page-actions">
+          {isAdmin && (
+            <button className="btn" onClick={() => setTrucksOpen(true)}>
+              <TruckIcon size={14} /> Trucks
+            </button>
+          )}
           <select className="select" value={branchId} onChange={(e) => set({ branch: e.target.value, job: null })} aria-label="Branch">
             {state.branches.map((b) => (
               <option key={b.id} value={b.id}>
@@ -281,6 +291,7 @@ export function Dispatch() {
       </div>
 
       {job && <JobDrawer job={job} onClose={() => set({ job: null })} onReschedule={(r) => setScheduling({ rental: r, kind: job.kind, existing: job })} />}
+      {trucksOpen && <TrucksModal branchId={branchId} onClose={() => setTrucksOpen(false)} />}
       {scheduling && (
         <ScheduleModal
           rental={scheduling.rental}
@@ -348,6 +359,19 @@ function JobDrawer({ job: j, onClose, onReschedule }: { job: Delivery; onClose: 
             {r && j.status !== 'completed' && (
               <button className="btn" onClick={() => onReschedule(r)}>
                 <CalendarClock size={14} /> Reschedule
+              </button>
+            )}
+            {j.status === 'scheduled' && (
+              <button
+                className="btn ghost"
+                onClick={() => {
+                  if (confirm(`Cancel ${j.ref}? The contract goes back to the "Needs a truck" queue.`)) {
+                    dispatch({ type: 'removeDelivery', id: j.id });
+                    onClose();
+                  }
+                }}
+              >
+                Cancel job
               </button>
             )}
           </div>
@@ -557,6 +581,101 @@ function ScheduleModal({
       </Field>
       {overlap && <p className="note warn">This truck already has {overlap.ref} in that window. Pick another window or truck.</p>}
       {!overlap && full && <p className="note warn">This truck is at its daily limit. You can still book it if the driver agrees.</p>}
+    </Modal>
+  );
+}
+
+const TRUCK_KINDS: TruckKind[] = ['Lowbed', 'Tilt deck', 'Flatdeck', 'Service truck'];
+
+/** Administrators: the trucks a branch dispatches with, and how many jobs each can run a day. */
+function TrucksModal({ branchId, onClose }: { branchId: string; onClose: () => void }) {
+  const { state, dispatch, newId } = useStore();
+  const trucks = state.trucks.filter((t) => t.branchId === branchId);
+  const blank: Truck = { id: '', unit: '', kind: 'Lowbed', branchId, driver: '', slots: 3 };
+  const [draft, setDraft] = useState<Truck>(blank);
+  const [error, setError] = useState<string | null>(null);
+  const editing = !!draft.id;
+  const problem = validateAction(state, { type: 'saveTruck', truck: { ...draft, id: draft.id || 'tk-new' } });
+
+  const save = () => {
+    dispatch({ type: 'saveTruck', truck: { ...draft, unit: draft.unit.trim(), driver: draft.driver.trim(), id: draft.id || newId('tk') } });
+    setDraft(blank);
+  };
+  const remove = (t: Truck) => {
+    const p = validateAction(state, { type: 'removeTruck', id: t.id });
+    if (p) return setError(p);
+    if (confirm(`Remove ${t.unit} from ${state.branches.find((b) => b.id === branchId)?.name}?`)) dispatch({ type: 'removeTruck', id: t.id });
+  };
+
+  return (
+    <Modal title={`Trucks · ${state.branches.find((b) => b.id === branchId)?.name}`} onClose={onClose} width={620} footer={<button className="btn" onClick={onClose}>Done</button>}>
+      {error && <p className="note warn">{error}</p>}
+      <table className="table compact">
+        <thead>
+          <tr>
+            <th>Unit</th>
+            <th>Type</th>
+            <th>Driver</th>
+            <th className="num">Jobs a day</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {trucks.map((t) => (
+            <tr key={t.id} className={draft.id === t.id ? 'row-hl' : undefined}>
+              <td className="mono">{t.unit}</td>
+              <td>{t.kind}</td>
+              <td>{t.driver}</td>
+              <td className="num mono">{t.slots}</td>
+              <td className="num nowrap">
+                <button className="icon-btn" aria-label={`Edit ${t.unit}`} title="Edit" onClick={() => { setDraft(t); setError(null); }}>
+                  <Pencil size={14} />
+                </button>
+                <button className="icon-btn" aria-label={`Remove ${t.unit}`} title="Remove" onClick={() => remove(t)}>
+                  <Trash2 size={14} />
+                </button>
+              </td>
+            </tr>
+          ))}
+          {trucks.length === 0 && (
+            <tr>
+              <td colSpan={5} className="empty">
+                No trucks at this branch yet.
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+      <div className="form-section">{editing ? `Edit ${draft.unit}` : 'Add a truck'}</div>
+      <div className="form-grid four">
+        <Field label="Unit">
+          <input className="input mono-input" value={draft.unit} onChange={(e) => setDraft({ ...draft, unit: e.target.value })} placeholder="T-31" />
+        </Field>
+        <Field label="Type">
+          <select className="select" value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value as TruckKind })}>
+            {TRUCK_KINDS.map((k) => (
+              <option key={k}>{k}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Driver">
+          <input className="input" value={draft.driver} onChange={(e) => setDraft({ ...draft, driver: e.target.value })} placeholder="B. Halvorsen" />
+        </Field>
+        <Field label="Jobs a day">
+          <input className="input mono-input" type="number" min={1} max={12} value={draft.slots} onChange={(e) => setDraft({ ...draft, slots: Number(e.target.value) })} />
+        </Field>
+      </div>
+      <div className="row-actions">
+        {(draft.unit || draft.driver) && problem ? <span className="modal-hint">{problem}</span> : null}
+        {editing && (
+          <button className="btn ghost" onClick={() => setDraft(blank)}>
+            Cancel edit
+          </button>
+        )}
+        <button className="btn primary" disabled={!!problem} onClick={save}>
+          {editing ? 'Save truck' : 'Add truck'}
+        </button>
+      </div>
     </Modal>
   );
 }

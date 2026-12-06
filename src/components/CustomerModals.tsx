@@ -215,3 +215,55 @@ export function ContactModal({
     </Modal>
   );
 }
+
+/** Administrators: credit standing and limit. "Credit hold" blocks new contracts and bookings. */
+export function CreditModal({ customer: c, onClose }: { customer: Customer; onClose: () => void }) {
+  const { state, dispatch } = useStore();
+  const [status, setStatus] = useState<NonNullable<Customer['creditStatus']>>(c.creditStatus ?? 'good');
+  const [limit, setLimit] = useState(String(c.creditLimit ?? 0));
+  const action = { type: 'setCredit' as const, id: c.id, creditStatus: status, creditLimit: Number(limit) };
+  const unchanged = status === (c.creditStatus ?? 'good') && Number(limit) === (c.creditLimit ?? 0);
+  const problem = unchanged ? 'Nothing has changed.' : validateAction(state, action);
+  return (
+    <Modal
+      title={'Credit · ' + c.name}
+      onClose={onClose}
+      footer={
+        <Footer
+          onCancel={onClose}
+          onSave={() => {
+            dispatch(action);
+            onClose();
+          }}
+          label="Save credit"
+          problem={problem}
+          show={!unchanged}
+        />
+      }
+    >
+      <div className="field">
+        <span className="field-label">Credit status</span>
+        <div className="radio-list" style={{ marginBottom: 0 }}>
+          {(
+            [
+              ['good', 'Good standing', 'Can rent without approval.'],
+              ['review', 'Credit review', 'Near the limit. New contracts need branch manager approval.'],
+              ['hold', 'Credit hold', 'No new check-outs or bookings until the balance is paid down.'],
+            ] as const
+          ).map(([v, l, d]) => (
+            <label key={v} className={status === v ? 'radio-card on' : 'radio-card'}>
+              <input type="radio" name="credit" checked={status === v} onChange={() => setStatus(v)} />
+              <span>
+                <span className="radio-title">{l}</span>
+                <span className="radio-desc">{d}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </div>
+      <Field label="Credit limit (CAD)" hint={'Current balance ' + (c.balance ?? 0).toLocaleString('en-CA', { style: 'currency', currency: 'CAD', maximumFractionDigits: 0 }) + '.'}>
+        <input className="input mono-input" type="number" min={0} step={1000} value={limit} onChange={(e) => setLimit(e.target.value)} />
+      </Field>
+    </Modal>
+  );
+}

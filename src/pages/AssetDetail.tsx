@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ChevronLeft, Flag, LogIn, LogOut, MessageSquarePlus, ShieldCheck } from 'lucide-react';
+import { CalendarPlus, ChevronLeft, ClipboardCheck, Flag, LogIn, LogOut, MessageSquarePlus, Pencil, ShieldCheck, Wrench } from 'lucide-react';
 import { useLookups, useStore } from '../data/store';
 import { Card, Empty, ExStatusPill, Freshness, KV, PageHeader, Pill, PriorityTag, ReadinessPill, RentalPill } from '../components/ui';
 import { exceptionTypeMeta, readinessMeta } from '../lib/meta';
@@ -11,6 +11,8 @@ import { NoteModal } from '../components/NoteModal';
 import { LifecycleBar } from '../components/Lifecycle';
 import { RentalDrawer } from '../components/RentalDrawer';
 import { CheckInModal, CheckOutModal } from '../components/RentalModals';
+import { EditAssetModal, InspectionModal, ServiceModal } from '../components/AssetModals';
+import { ReserveModal } from '../components/BookingModals';
 
 type Tab = 'overview' | 'rentals' | 'inspections' | 'service' | 'activity';
 
@@ -21,7 +23,7 @@ export function AssetDetail() {
   const [openRental, setOpenRental] = useState<string | null>(null);
   const nav = useNavigate();
   const [tab, setTab] = useState<Tab>('overview');
-  const [modal, setModal] = useState<null | 'readiness' | 'exception' | 'note' | 'checkout' | 'checkin'>(null);
+  const [modal, setModal] = useState<null | 'readiness' | 'exception' | 'note' | 'checkout' | 'checkin' | 'reserve' | 'edit' | 'inspection' | 'service'>(null);
 
   const a = state.assets.find((x) => x.id === id);
   if (!a) {
@@ -111,6 +113,21 @@ export function AssetDetail() {
           </>
         }
       />
+
+      <div className="page-tools">
+        <button className="btn ghost" onClick={() => setModal('reserve')} disabled={a.readiness === 'oos'}>
+          <CalendarPlus size={14} /> Reserve
+        </button>
+        <button className="btn ghost" onClick={() => setModal('inspection')}>
+          <ClipboardCheck size={14} /> Record inspection
+        </button>
+        <button className="btn ghost" onClick={() => setModal('service')}>
+          <Wrench size={14} /> Record service
+        </button>
+        <button className="btn ghost" onClick={() => setModal('edit')}>
+          <Pencil size={14} /> Edit asset
+        </button>
+      </div>
 
       {openExs.length > 0 && (
         <div className="banner banner-amber">
@@ -390,6 +407,10 @@ export function AssetDetail() {
       {modal === 'readiness' && <ReadinessModal asset={a} onClose={() => setModal(null)} />}
       {modal === 'exception' && <ExceptionModal asset={a} onClose={() => setModal(null)} onCreated={(exId) => nav(`/exceptions/${exId}`)} />}
       {modal === 'checkout' && <CheckOutModal asset={a} onClose={() => setModal(null)} />}
+      {modal === 'reserve' && <ReserveModal asset={a} onClose={() => setModal(null)} />}
+      {modal === 'edit' && <EditAssetModal asset={a} onClose={() => setModal(null)} />}
+      {modal === 'inspection' && <InspectionModal asset={a} onClose={() => setModal(null)} />}
+      {modal === 'service' && <ServiceModal asset={a} onClose={() => setModal(null)} />}
       {modal === 'checkin' && <CheckInModal asset={a} onClose={() => setModal(null)} />}
       {modal === 'note' && <NoteModal asset={a} onClose={() => setModal(null)} />}
     </>

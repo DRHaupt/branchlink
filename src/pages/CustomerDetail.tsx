@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { AlertCircle, ChevronLeft, Mail, MessageSquarePlus, Pencil, Phone, Plus, Trash2 } from 'lucide-react';
+import { AlertCircle, CalendarPlus, ChevronLeft, Landmark, Mail, MessageSquarePlus, Pencil, Phone, Plus, Trash2 } from 'lucide-react';
+import { useAuth } from '../auth/AuthProvider';
+import { BookEquipmentModal } from '../components/BookingModals';
 import { useLookups, useStore } from '../data/store';
 import { Avatar, Card, Empty, PageHeader, Pill } from '../components/ui';
 import { LifecycleBar } from '../components/Lifecycle';
 import { RentalDrawer } from '../components/RentalDrawer';
-import { ContactModal, CustomerModal } from '../components/CustomerModals';
+import { ContactModal, CreditModal, CustomerModal } from '../components/CustomerModals';
 import { CloseIncidentModal, IncidentModal, InteractionModal, OpportunityModal } from '../components/CrmModals';
 import { channelMeta, contractStatusMeta, creditMeta, incidentTypeMeta, oppStageMeta, oppStageOrder } from '../lib/meta';
 import { fmtDate, fmtDateTime, fmtMoney, fmtShortDate, timeAgo } from '../lib/format';
 import { contractValue, isOverdue } from '../lib/rentals';
-import type { Contact, OppStage, Rental } from '../data/types';
+import type { Contact, OppStage, Opportunity, Rental } from '../data/types';
 
 type Tab = 'overview' | 'rentals' | 'incidents' | 'interactions' | 'opportunities' | 'contacts';
 
@@ -19,8 +21,11 @@ export function CustomerDetail() {
   const { state, dispatch } = useStore();
   const { customer, branch, user, asset, rentalsByCustomer, category } = useLookups();
   const [tab, setTab] = useState<Tab>('overview');
-  const [modal, setModal] = useState<null | 'interaction' | 'opportunity' | 'incident' | 'details' | 'newContact'>(null);
+  const [modal, setModal] = useState<null | 'interaction' | 'opportunity' | 'incident' | 'details' | 'newContact' | 'credit' | 'book'>(null);
   const [editingContact, setEditingContact] = useState<Contact | null>(null);
+  const [editingOpp, setEditingOpp] = useState<Opportunity | null>(null);
+  const auth = useAuth();
+  const isAdmin = auth.mode === 'server' ? !!auth.me?.isAdmin : true;
   const [openRental, setOpenRental] = useState<Rental | null>(null);
   const [closing, setClosing] = useState<{ id: string; ref: string } | null>(null);
   const [rentalFilter, setRentalFilter] = useState<'all' | 'active' | 'reserved' | 'returned'>('all');
@@ -140,6 +145,14 @@ export function CustomerDetail() {
             <button className="btn" onClick={() => setModal('details')}>
               <Pencil size={14} /> Edit details
             </button>
+            {isAdmin && (
+              <button className="btn" onClick={() => setModal('credit')} title="Credit status and limit">
+                <Landmark size={14} /> Credit
+              </button>
+            )}
+            <button className="btn" onClick={() => setModal('book')} disabled={c.creditStatus === 'hold'} title={c.creditStatus === 'hold' ? 'On credit hold: no new bookings' : 'Reserve equipment for this customer'}>
+              <CalendarPlus size={14} /> Book equipment
+            </button>
             <button className="btn" onClick={() => setModal('incident')}>
               <AlertCircle size={14} /> Report incident
             </button>
@@ -230,6 +243,9 @@ export function CustomerDetail() {
                       <div className="muted small">{ct.title}</div>
                     </div>
                     <div className="contact-links">
+                      <button className="icon-btn" title="Edit contact" aria-label={`Edit ${ct.name}`} onClick={() => setEditingContact(ct)}>
+                        <Pencil size={14} />
+                      </button>
                       {ct.phone && (
                         <a href={`tel:${ct.phone}`} className="icon-btn" title={ct.phone} aria-label={`Call ${ct.name}`}>
                           <Phone size={14} />
@@ -426,6 +442,7 @@ export function CustomerDetail() {
                   <th>Expected close</th>
                   <th>Owner</th>
                   <th>Stage</th>
+                  <th />
                 </tr>
               </thead>
               <tbody>
@@ -450,6 +467,11 @@ export function CustomerDetail() {
                           </option>
                         ))}
                       </select>
+                    </td>
+                    <td className="num">
+                      <button className="icon-btn" title="Edit opportunity" aria-label={`Edit ${o.title}`} onClick={() => setEditingOpp(o)}>
+                        <Pencil size={14} />
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -522,6 +544,9 @@ export function CustomerDetail() {
       {modal === 'opportunity' && <OpportunityModal customer={c} onClose={() => setModal(null)} />}
       {modal === 'incident' && <IncidentModal customer={c} onClose={() => setModal(null)} />}
       {modal === 'details' && <CustomerModal customer={c} onClose={() => setModal(null)} />}
+      {modal === 'credit' && <CreditModal customer={c} onClose={() => setModal(null)} />}
+      {modal === 'book' && <BookEquipmentModal customer={c} onClose={() => setModal(null)} />}
+      {editingOpp && <OpportunityModal customer={c} opportunity={editingOpp} onClose={() => setEditingOpp(null)} />}
       {modal === 'newContact' && <ContactModal customer={c} onClose={() => setModal(null)} />}
       {editingContact && <ContactModal customer={c} contact={editingContact} onClose={() => setEditingContact(null)} />}
       {closing && (

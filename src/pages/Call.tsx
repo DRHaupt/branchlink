@@ -156,6 +156,7 @@ function CallerCard({ match, number }: { match: Match; number: string }) {
   const { state } = useStore();
   const { asset, user, rentalsByCustomer } = useLookups();
   const [logging, setLogging] = useState(false);
+  const [editingContact, setEditingContact] = useState(false);
   const c = match.customer;
   const rentals = rentalsByCustomer.get(c.id) ?? [];
   const active = rentals.filter((r) => r.status === 'active').sort((x, y) => x.end.localeCompare(y.end));
@@ -190,6 +191,11 @@ function CallerCard({ match, number }: { match: Match; number: string }) {
           <button className="btn primary" onClick={() => setLogging(true)}>
             <MessageSquarePlus size={14} /> Log this call
           </button>
+          {match.contact && (
+            <button className="btn" onClick={() => setEditingContact(true)}>
+              Edit contact
+            </button>
+          )}
           <Link to={`/customers/${c.id}`} className="btn">
             Open customer
           </Link>
@@ -327,6 +333,7 @@ function CallerCard({ match, number }: { match: Match; number: string }) {
         </Card>
       </div>
 
+      {editingContact && match.contact && <ContactModal customer={c} contact={match.contact} onClose={() => setEditingContact(false)} />}
       {logging && (
         <InteractionModal
           customer={c}

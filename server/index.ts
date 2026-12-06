@@ -61,6 +61,17 @@ const ACTION_TYPES = new Set<string>([
   'ackAlert',
   'unackAlert',
   'addAsset',
+  'setCredit',
+  'updateOpportunity',
+  'setExceptionPriority',
+  'updateAsset',
+  'recordInspection',
+  'recordService',
+  'reserve',
+  'changeRentalDates',
+  'cancelReservation',
+  'saveTruck',
+  'removeTruck',
   'addCustomer',
   'updateCustomer',
   'saveContact',
@@ -69,7 +80,7 @@ const ACTION_TYPES = new Set<string>([
   'checkIn',
   'reset',
 ]);
-const ADMIN_ACTIONS = new Set<string>(['reset']);
+const ADMIN_ACTIONS = new Set<string>(['reset', 'setCredit', 'saveTruck', 'removeTruck']);
 
 let state: DataState;
 let seq = 0;

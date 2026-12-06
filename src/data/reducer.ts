@@ -1,4 +1,4 @@
-import type { Contact, Customer, Rental, User, Delivery, Transfer, Asset, DataState, ExceptionStatus, Incident, Interaction, OppStage, Opportunity, OpsException, Readiness, RentalStatus } from './types';
+import type { CreditStatus, Inspection, Priority, Truck, Contact, Customer, Rental, User, Delivery, Transfer, Asset, DataState, ExceptionStatus, Incident, Interaction, OppStage, Opportunity, OpsException, Readiness, RentalStatus } from './types';
 import { readinessMeta } from '../lib/meta';
 
 // Pure, deterministic state transitions shared by the browser and the API server.
@@ -13,6 +13,17 @@ export type Action =
   | { type: 'commentException'; id: string; text: string }
   | { type: 'logInteraction'; interaction: Interaction }
   | { type: 'addCustomer'; customer: Customer }
+  | { type: 'setCredit'; id: string; creditStatus: CreditStatus; creditLimit: number; note?: string }
+  | { type: 'updateOpportunity'; id: string; patch: Partial<Pick<Opportunity, 'title' | 'categoryId' | 'units' | 'value' | 'expectedClose' | 'ownerId'>> }
+  | { type: 'setExceptionPriority'; id: string; priority: Priority }
+  | { type: 'updateAsset'; id: string; patch: Partial<Pick<Asset, 'assetNo' | 'serial' | 'make' | 'model' | 'year' | 'categoryId' | 'type' | 'homeBranchId' | 'bay' | 'hours' | 'nextServiceHours'>> }
+  | { type: 'recordInspection'; assetId: string; kind: Inspection['kind']; result: Inspection['result']; notes?: string; date: string }
+  | { type: 'recordService'; assetId: string; workOrder: string; description: string; hours: number; date: string }
+  | { type: 'reserve'; rental: Rental }
+  | { type: 'changeRentalDates'; rentalId: string; start?: string; end: string; note?: string }
+  | { type: 'cancelReservation'; rentalId: string; reason: string }
+  | { type: 'saveTruck'; truck: Truck }
+  | { type: 'removeTruck'; id: string }
   | { type: 'updateCustomer'; id: string; patch: Partial<Pick<Customer, 'name' | 'phone' | 'industry' | 'city' | 'homeBranchId' | 'accountManagerId'>> }
   | { type: 'saveContact'; customerId: string; contact: Contact }
   | { type: 'removeContact'; customerId: string; contactId: string }
@@ -49,6 +60,16 @@ export interface ActionMeta {
 
 /** Actions that only affect this browser and are never sent to the server. */
 export const LOCAL_ACTIONS = new Set<Action['type']>(['switchUser']);
+
+
+const DAY_MS = 86_400_000;
+
+/** On-yard units show as Reserved when a booking starts within 3 days, otherwise Available. */
+function yardStatus(a: Asset, now: string): Asset['rentalStatus'] {
+  if (a.rentalStatus !== 'available' && a.rentalStatus !== 'reserved') return a.rentalStatus;
+  const soon = new Date(now).getTime() + 3 * DAY_MS;
+  return a.reservations.some((r) => new Date(r.start).getTime() <= soon) ? 'reserved' : 'available';
+}
 
 function updateAsset(state: DataState, id: string, fn: (a: Asset) => Asset): DataState {
   return { ...state, assets: state.assets.map((a) => (a.id === id ? fn(a) : a)) };
@@ -142,6 +163,115 @@ export function reducer(state: DataState, action: Action, meta: ActionMeta): Dat
         ...e,
         events: [...e.events, { id: uid('ev'), at: now, userId: me, kind: 'comment', text: action.text }],
       }), now);
+    case 'setCredit': {
+      return {
+        ...state,
+        customers: state.customers.map((c) => (c.id === action.id ? { ...c, creditStatus: action.creditStatus, creditLimit: action.creditLimit } : c)),
+      };
+    }
+    case 'updateOpportunity':
+      return { ...state, opportunities: state.opportunities.map((o) => (o.id === action.id ? { ...o, ...action.patch, updatedAt: now } : o)) };
+    case 'setExceptionPriority':
+      return updateException(
+        state,
+        action.id,
+        (e) => ({ ...e, priority: action.priority, events: [...e.events, { id: uid('ev'), at: now, userId: me, kind: 'status', text: `Priority set to ${action.priority}` }] }),
+        now,
+      );
+    case 'updateAsset':
+      return updateAsset(state, action.id, (a) => ({
+        ...a,
+        ...action.patch,
+        dataUpdatedAt: now,
+        activity: [{ id: uid('ac'), at: now, userId: me, action: 'Details edited', detail: Object.keys(action.patch).join(', ') }, ...a.activity],
+      }));
+    case 'recordInspection':
+      return updateAsset(state, action.assetId, (a) => {
+        const by = state.users.find((u) => u.id === me)?.name ?? 'Unknown';
+        const annual = action.kind === 'Annual' || action.kind === 'CVIP';
+        const passed = action.result !== 'fail';
+        const readiness: Readiness = !passed ? 'oos' : action.result === 'pass_notes' ? 'review' : a.readiness === 'oos' || a.readiness === 'review' ? a.readiness : 'ready';
+        return {
+          ...a,
+          lastInspection: annual && passed ? action.date : a.lastInspection,
+          inspectionDue: annual && passed ? new Date(new Date(action.date).getTime() + 365 * DAY_MS).toISOString() : a.inspectionDue,
+          readiness,
+          readinessNote: action.result === 'pass' ? (readiness === a.readiness ? a.readinessNote : undefined) : action.notes?.trim() || a.readinessNote,
+          rentalStatus: !passed && a.rentalStatus === 'available' ? 'in_shop' : a.rentalStatus,
+          transferEligible: passed ? a.transferEligible : false,
+          dataUpdatedAt: now,
+          inspections: [{ id: uid('in'), date: action.date, kind: action.kind, result: action.result, by, notes: action.notes?.trim() || undefined }, ...a.inspections],
+          activity: [
+            { id: uid('ac'), at: now, userId: me, action: `${action.kind} inspection ${passed ? (action.result === 'pass' ? 'passed' : 'passed with notes') : 'failed'}`, detail: action.notes?.trim() || undefined },
+            ...a.activity,
+          ],
+        };
+      });
+    case 'recordService':
+      return updateAsset(state, action.assetId, (a) => {
+        const by = state.users.find((u) => u.id === me)?.name ?? 'Unknown';
+        return {
+          ...a,
+          hours: Math.max(a.hours, action.hours),
+          nextServiceHours: Math.max(a.hours, action.hours) + 250,
+          dataUpdatedAt: now,
+          services: [{ id: uid('sv'), date: action.date, workOrder: action.workOrder.trim(), description: action.description.trim(), hours: action.hours, by }, ...a.services],
+          activity: [{ id: uid('ac'), at: now, userId: me, action: 'Service recorded', detail: `${action.workOrder.trim()}, ${action.description.trim()}` }, ...a.activity],
+        };
+      });
+    case 'reserve': {
+      const r: Rental = { ...action.rental, status: 'reserved' };
+      const customer = state.customers.find((c) => c.id === r.customerId);
+      const next = updateAsset(state, r.assetId, (a) => {
+        const withRes = { ...a, reservations: [...a.reservations, { id: r.id, customerId: r.customerId, start: r.start, end: r.end, jobsite: r.jobsite }].sort((x, y) => x.start.localeCompare(y.start)) };
+        return {
+          ...withRes,
+          rentalStatus: yardStatus(withRes, now),
+          activity: [{ id: uid('ac'), at: now, userId: me, action: 'Reserved', detail: `${r.rentalNo}, ${customer?.name ?? ''}, from ${r.start.slice(0, 10)}` }, ...a.activity],
+        };
+      });
+      return { ...next, rentals: [...state.rentals, r] };
+    }
+    case 'changeRentalDates': {
+      const r = state.rentals.find((x) => x.id === action.rentalId);
+      if (!r) return state;
+      const start = r.status === 'reserved' && action.start ? action.start : r.start;
+      const rentals = state.rentals.map((x) => (x.id === r.id ? { ...x, start, end: action.end } : x));
+      const next = updateAsset(state, r.assetId, (a) => {
+        const reservations = a.reservations.map((x) => (x.id === r.id ? { ...x, start, end: action.end } : x)).sort((x, y) => x.start.localeCompare(y.start));
+        const updated = { ...a, reservations, expectedReturn: r.status === 'active' ? action.end : a.expectedReturn };
+        return {
+          ...updated,
+          rentalStatus: yardStatus(updated, now),
+          activity: [
+            { id: uid('ac'), at: now, userId: me, action: r.status === 'active' ? 'Return date changed' : 'Booking dates changed', detail: `${r.rentalNo}: ${r.status === 'active' ? '' : `${start.slice(0, 10)} to `}${action.end.slice(0, 10)}${action.note ? `, ${action.note}` : ''}` },
+            ...a.activity,
+          ],
+        };
+      });
+      return { ...next, rentals };
+    }
+    case 'cancelReservation': {
+      const r = state.rentals.find((x) => x.id === action.rentalId);
+      if (!r) return state;
+      const rentals = state.rentals.map((x) => (x.id === r.id ? { ...x, status: 'cancelled' as const } : x));
+      const deliveries = state.deliveries.filter((d) => !(d.rentalId === r.id && d.status === 'scheduled'));
+      const next = updateAsset(state, r.assetId, (a) => {
+        const updated = { ...a, reservations: a.reservations.filter((x) => x.id !== r.id) };
+        return {
+          ...updated,
+          rentalStatus: yardStatus(updated, now),
+          activity: [{ id: uid('ac'), at: now, userId: me, action: 'Booking cancelled', detail: `${r.rentalNo}: ${action.reason}` }, ...a.activity],
+        };
+      });
+      return { ...next, rentals, deliveries };
+    }
+    case 'saveTruck':
+      return state.trucks.some((t) => t.id === action.truck.id)
+        ? { ...state, trucks: state.trucks.map((t) => (t.id === action.truck.id ? action.truck : t)) }
+        : { ...state, trucks: [...state.trucks, action.truck] };
+    case 'removeTruck':
+      return { ...state, trucks: state.trucks.filter((t) => t.id !== action.id) };
     case 'addCustomer':
       return { ...state, customers: [...state.customers, action.customer] };
     case 'updateCustomer':
@@ -291,7 +421,7 @@ export function reducer(state: DataState, action: Action, meta: ActionMeta): Dat
         const readiness: Readiness = action.result === 'fail' ? 'oos' : action.result === 'pass_notes' ? 'review' : a.readiness === 'advisory' ? 'advisory' : 'ready';
         return {
           ...a,
-          rentalStatus: action.result === 'fail' ? 'in_shop' : a.reservations.length ? 'reserved' : 'available',
+          rentalStatus: action.result === 'fail' ? 'in_shop' : yardStatus({ ...a, rentalStatus: 'available' }, now),
           readiness,
           readinessNote: action.result === 'pass' ? (readiness === 'advisory' ? a.readinessNote : undefined) : notes,
           customerId: undefined,

@@ -285,6 +285,13 @@ export function ExceptionDetail() {
 
         <div className="col">
           <Card title="Ownership">
+            <Field label="Priority">
+              <select className="select" value={e.priority} onChange={(ev) => dispatch({ type: 'setExceptionPriority', id: e.id, priority: ev.target.value as 'high' | 'medium' | 'low' })}>
+                <option value="high">High</option>
+                <option value="medium">Medium</option>
+                <option value="low">Low</option>
+              </select>
+            </Field>
             <Field label="Owner">
               <select
                 className="select"

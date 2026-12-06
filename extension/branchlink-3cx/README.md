@@ -41,3 +41,13 @@ If the log stays empty during a call, 3CX is showing its notification from its b
 - If 3CX changes how its notifications or incoming-call panel are worded, detection can stop working. The **Recent calls detected** list in the settings shows what it has picked up, which helps when testing.
 - Calls answered on a desk phone or the mobile app are detected only if the web client also shows the call.
 - This reads what 3CX displays in your own browser. It doesn't change 3CX or call its servers. 3CX doesn't support it officially, so check that it's acceptable for your organisation.
+
+## Notes for later
+
+Field testing on 1251.3cx.cloud showed that 3CX's service worker sends the open web client tab a message for each call:
+
+```json
+{"type":"PUSH","data":{"notification":{"title":"Incoming call","body":"12506182520 Holding:+12506182520","icon":"assets/img/user.png","tag":"call-1099", ...}}}
+```
+
+"Call ended" uses the same shape and the same `tag`. Detection already works through this message ("worker-message" in diagnostics). A possible tightening is to parse this structure directly: the title must be exactly "Incoming call", the number is the first number in the body, and repeats are recognised by `tag` instead of the 30-second same-number window.

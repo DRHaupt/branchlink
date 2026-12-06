@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeftRight, ExternalLink, Flag, LogIn, LogOut, ShieldCheck, X } from 'lucide-react';
+import { ArrowLeftRight, CalendarPlus, ClipboardCheck, ExternalLink, Flag, LogIn, LogOut, Pencil, ShieldCheck, Wrench, X } from 'lucide-react';
 import { useLookups, useStore } from '../data/store';
 import type { Asset } from '../data/types';
 import { exceptionTypeMeta, readinessMeta } from '../lib/meta';
@@ -10,12 +10,14 @@ import { ReadinessModal } from './ReadinessModal';
 import { ExceptionModal } from './ExceptionModal';
 import { TransferModal } from './TransferModal';
 import { CheckInModal, CheckOutModal } from './RentalModals';
+import { EditAssetModal, InspectionModal, ServiceModal } from './AssetModals';
+import { ReserveModal } from './BookingModals';
 
 export function AssetDrawer({ asset: a, onClose }: { asset: Asset; onClose: () => void }) {
   const { state } = useStore();
   const { branch, customer, category, user, rentalsByAsset } = useLookups();
   const nav = useNavigate();
-  const [modal, setModal] = useState<null | 'readiness' | 'exception' | 'transfer' | 'checkout' | 'checkin'>(null);
+  const [modal, setModal] = useState<null | 'readiness' | 'exception' | 'transfer' | 'checkout' | 'checkin' | 'reserve' | 'edit' | 'inspection' | 'service'>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -76,6 +78,20 @@ export function AssetDrawer({ asset: a, onClose }: { asset: Asset; onClose: () =
               <ArrowLeftRight size={14} /> Transfer
             </button>
           )}
+        </div>
+        <div className="drawer-tools">
+          <button className="btn ghost" onClick={() => setModal('reserve')} disabled={a.readiness === 'oos'} title={a.readiness === 'oos' ? 'Out of service units cannot be booked' : 'Book this unit for a future date'}>
+            <CalendarPlus size={14} /> Reserve
+          </button>
+          <button className="btn ghost" onClick={() => setModal('inspection')}>
+            <ClipboardCheck size={14} /> Inspection
+          </button>
+          <button className="btn ghost" onClick={() => setModal('service')}>
+            <Wrench size={14} /> Service
+          </button>
+          <button className="btn ghost" onClick={() => setModal('edit')}>
+            <Pencil size={14} /> Edit
+          </button>
         </div>
 
         <section className="drawer-section">
@@ -216,6 +232,10 @@ export function AssetDrawer({ asset: a, onClose }: { asset: Asset; onClose: () =
 
       {modal === 'readiness' && <ReadinessModal asset={a} onClose={() => setModal(null)} />}
       {modal === 'checkout' && <CheckOutModal asset={a} onClose={() => setModal(null)} />}
+      {modal === 'reserve' && <ReserveModal asset={a} onClose={() => setModal(null)} />}
+      {modal === 'edit' && <EditAssetModal asset={a} onClose={() => setModal(null)} />}
+      {modal === 'inspection' && <InspectionModal asset={a} onClose={() => setModal(null)} />}
+      {modal === 'service' && <ServiceModal asset={a} onClose={() => setModal(null)} />}
       {modal === 'checkin' && <CheckInModal asset={a} onClose={() => setModal(null)} />}
       {modal === 'transfer' && <TransferModal asset={a} onClose={() => setModal(null)} onCreated={(id) => nav(`/transfers?transfer=${id}`)} />}
       {modal === 'exception' && <ExceptionModal asset={a} onClose={() => setModal(null)} onCreated={(id) => nav(`/exceptions/${id}`)} />}

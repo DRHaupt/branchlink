@@ -22,6 +22,23 @@ This is the **Phase 1 release: Asset Visibility & Readiness**.
   - **Check in** closes the contract and records the post-rental inspection. Pass puts the unit back to Rental Ready, Pass with notes sends it to Maintenance Review, and Fail puts it Out of Service in the shop.
 - **Dark mode:** System, Light or Dark under Appearance in the user menu, remembered per browser.
 
+**Everyday actions:**
+- **Equipment:**
+  - **Edit** an asset's number, serial, make, model, year, category and type, home branch, yard bay, hour meter and next service.
+  - **Record inspection** (annual, CVIP, pre- or post-rental). A passed annual inspection sets the next one a year out; a fail puts the unit Out of Service.
+  - **Record service** (work order and work done). The next service becomes due 250 hours later.
+- **Bookings:**
+  - **Reserve** a unit for future dates, from the asset or from a customer with **Book equipment**. Book equipment lists free units across branches with delivery confidence.
+  - Change a booking's dates, **Extend** a rental that's out, or **Cancel** a booking (with a reason; its truck job is released).
+  - The contract drawer offers whichever applies: check out, check in, change dates, cancel, report incident.
+  - Overlapping bookings and bookings for customers on credit hold are refused.
+- **Customers:**
+  - Edit contacts from the Overview card, the Contacts tab or an incoming-call card.
+  - Edit opportunities (title, category, units, value, close date, stage).
+  - Administrators set credit status and limit. Credit hold blocks check-outs and bookings.
+- **Exceptions:** change priority.
+- **Dispatch:** cancel a booked job. Administrators add, edit and remove trucks per branch, including jobs per day. A truck with upcoming jobs can't be removed.
+
 Readiness model: **Rental Ready**, **Rental Ready – Advisory**, **Maintenance Review Required**, **Out of Service**. Definitions live in `src/lib/meta.ts`.
 
 ## Keyboard

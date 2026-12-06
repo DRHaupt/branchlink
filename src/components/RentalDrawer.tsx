@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, X } from 'lucide-react';
+import { AlertCircle, CalendarClock, CalendarX, LogIn, LogOut, X } from 'lucide-react';
 import { useLookups, useStore } from '../data/store';
 import type { Rental } from '../data/types';
 import { contractStatusMeta, incidentTypeMeta } from '../lib/meta';
@@ -8,16 +8,19 @@ import { fmtDate, fmtMoney } from '../lib/format';
 import { contractDays, contractValue, isOverdue } from '../lib/rentals';
 import { LifecycleSteps } from './Lifecycle';
 import { IncidentModal } from './CrmModals';
+import { CheckInModal, CheckOutModal } from './RentalModals';
+import { CancelBookingModal, ChangeDatesModal } from './BookingModals';
 import { Pill, ReadinessPill } from './ui';
 
 export function RentalDrawer({ rental: r, onClose, floating }: { rental: Rental; onClose: () => void; floating?: boolean }) {
   const { state } = useStore();
   const { asset, customer, branch } = useLookups();
-  const [reporting, setReporting] = useState(false);
+  const [modal, setModal] = useState<null | 'incident' | 'checkout' | 'checkin' | 'dates' | 'cancel'>(null);
   const a = asset.get(r.assetId)!;
   const c = customer.get(r.customerId)!;
   const incidents = state.incidents.filter((i) => i.rentalId === r.id);
   const overdue = isOverdue(r);
+  const canGo = (a.rentalStatus === 'available' || a.rentalStatus === 'reserved') && (a.readiness === 'ready' || a.readiness === 'advisory');
 
   return (
     <>
@@ -41,7 +44,32 @@ export function RentalDrawer({ rental: r, onClose, floating }: { rental: Rental;
           </div>
 
           <div className="drawer-actions">
-            <button className="btn" onClick={() => setReporting(true)}>
+            {r.status === 'reserved' && (
+              <button
+                className="btn primary"
+                onClick={() => setModal('checkout')}
+                disabled={!canGo}
+                title={canGo ? 'Hand the unit to the customer now' : 'The unit must be on the yard and rental ready'}
+              >
+                <LogOut size={14} /> Check out
+              </button>
+            )}
+            {r.status === 'active' && (
+              <button className="btn primary" onClick={() => setModal('checkin')}>
+                <LogIn size={14} /> Check in
+              </button>
+            )}
+            {(r.status === 'reserved' || r.status === 'active') && (
+              <button className="btn" onClick={() => setModal('dates')}>
+                <CalendarClock size={14} /> {r.status === 'active' ? 'Extend' : 'Change dates'}
+              </button>
+            )}
+            {r.status === 'reserved' && (
+              <button className="btn" onClick={() => setModal('cancel')}>
+                <CalendarX size={14} /> Cancel booking
+              </button>
+            )}
+            <button className="btn" onClick={() => setModal('incident')}>
               <AlertCircle size={14} /> Report incident
             </button>
           </div>
@@ -110,7 +138,11 @@ export function RentalDrawer({ rental: r, onClose, floating }: { rental: Rental;
           )}
         </div>
       </aside>
-      {reporting && <IncidentModal customer={c} rentalId={r.id} onClose={() => setReporting(false)} />}
+      {modal === 'incident' && <IncidentModal customer={c} rentalId={r.id} onClose={() => setModal(null)} />}
+      {modal === 'checkout' && <CheckOutModal asset={a} reservation={r.status === 'reserved' ? r : undefined} onClose={() => setModal(null)} />}
+      {modal === 'checkin' && <CheckInModal asset={a} onClose={() => setModal(null)} />}
+      {modal === 'dates' && <ChangeDatesModal rental={r} onClose={() => setModal(null)} />}
+      {modal === 'cancel' && <CancelBookingModal rental={r} onClose={() => setModal(null)} />}
     </>
   );
 }

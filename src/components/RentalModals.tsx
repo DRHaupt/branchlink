@@ -8,12 +8,12 @@ import { daysBetween, fmtMoney, fmtShortDate } from '../lib/format';
 import { Field, Modal, Pill } from './ui';
 
 const DAY = 86_400_000;
-const isoDay = (t: number) => {
+export const isoDay = (t: number) => {
   const d = new Date(t);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-function nextContractNo(rentals: Rental[]) {
+export function nextContractNo(rentals: Rental[]) {
   let max = 238400;
   for (const r of rentals) {
     const n = Number(r.rentalNo.slice(2));
@@ -23,14 +23,16 @@ function nextContractNo(rentals: Rental[]) {
 }
 
 /** Hand a unit to a customer: creates the contract (or fulfils a reservation) and puts the unit on rent. */
-export function CheckOutModal({ asset: a, onClose }: { asset: Asset; onClose: () => void }) {
+export function CheckOutModal({ asset: a, reservation, onClose }: { asset: Asset; reservation?: Rental; onClose: () => void }) {
   const { state, dispatch, newId } = useStore();
   const { customer, rentalsByAsset } = useLookups();
 
-  // A reservation starting within 3 days is the likely one being fulfilled.
-  const upcoming = (rentalsByAsset.get(a.id) ?? [])
-    .filter((r) => r.status === 'reserved' && new Date(r.start).getTime() < Date.now() + 3 * DAY)
-    .sort((x, y) => x.start.localeCompare(y.start))[0];
+  // The booking being fulfilled: the one given, or one starting within 3 days.
+  const upcoming =
+    reservation ??
+    (rentalsByAsset.get(a.id) ?? [])
+      .filter((r) => r.status === 'reserved' && new Date(r.start).getTime() < Date.now() + 3 * DAY)
+      .sort((x, y) => x.start.localeCompare(y.start))[0];
 
   const [fulfil, setFulfil] = useState(!!upcoming);
   const [customerId, setCustomerId] = useState(upcoming?.customerId ?? '');

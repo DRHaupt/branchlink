@@ -4,6 +4,7 @@ import { ShieldCheck } from 'lucide-react';
 import { useLookups, useStore } from '../../data/store';
 import { Card, PageHeader, Pill } from '../../components/ui';
 import { ReadinessModal } from '../../components/ReadinessModal';
+import { InspectionModal } from '../../components/AssetModals';
 import { daysFromNow, fmtNumber, fmtShortDate, timeAgo } from '../../lib/format';
 import type { Asset } from '../../data/types';
 import { BranchPicker, Stat, todayLabel } from './common';
@@ -16,6 +17,7 @@ export function MaintenanceDashboard({ branchId, onBranch, switcher }: { branchI
   const { branch, customer } = useLookups();
   const nav = useNavigate();
   const [editing, setEditing] = useState<Asset | null>(null);
+  const [inspecting, setInspecting] = useState<Asset | null>(null);
   const all = branchId === 'all';
 
   const d = useMemo(() => {
@@ -142,6 +144,17 @@ export function MaintenanceDashboard({ branchId, onBranch, switcher }: { branchI
                       </td>
                       <td className="muted nowrap">{where(a)}</td>
                       <td className={days < 0 ? 'num t-red nowrap' : days <= 7 ? 'num t-amber nowrap' : 'num nowrap'}>{days < 0 ? `${-days}d overdue` : fmtShortDate(a.inspectionDue)}</td>
+                      <td className="num">
+                        <button
+                          className="btn"
+                          onClick={(ev) => {
+                            ev.stopPropagation();
+                            setInspecting(a);
+                          }}
+                        >
+                          Inspect
+                        </button>
+                      </td>
                     </tr>
                   );
                 })}
@@ -191,6 +204,7 @@ export function MaintenanceDashboard({ branchId, onBranch, switcher }: { branchI
       </div>
 
       {editing && <ReadinessModal asset={editing} onClose={() => setEditing(null)} />}
+      {inspecting && <InspectionModal asset={inspecting} onClose={() => setInspecting(null)} />}
     </>
   );
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useLookups, useStore } from '../data/store';
-import type { Channel, Customer, IncidentType, OppStage } from '../data/types';
+import type { Channel, Customer, IncidentType, OppStage, Opportunity } from '../data/types';
 import { channelMeta, incidentTypeMeta, oppStageMeta, oppStageOrder } from '../lib/meta';
 import { Field, Modal } from './ui';
 
@@ -94,19 +94,29 @@ export function InteractionModal({
   );
 }
 
-export function OpportunityModal({ customer, onClose }: { customer: Customer; onClose: () => void }) {
+export function OpportunityModal({ customer, opportunity: op, onClose }: { customer: Customer; opportunity?: Opportunity; onClose: () => void }) {
   const { state, dispatch, newId } = useStore();
   const { me } = useLookups();
-  const [title, setTitle] = useState('');
-  const [categoryId, setCategoryId] = useState(state.categories[0].id);
-  const [units, setUnits] = useState('1');
-  const [value, setValue] = useState('');
-  const [stage, setStage] = useState<OppStage>('lead');
-  const [close, setClose] = useState(() => new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10));
+  const [title, setTitle] = useState(op?.title ?? '');
+  const [categoryId, setCategoryId] = useState(op?.categoryId ?? state.categories[0].id);
+  const [units, setUnits] = useState(String(op?.units ?? 1));
+  const [value, setValue] = useState(op ? String(op.value) : '');
+  const [stage, setStage] = useState<OppStage>(op?.stage ?? 'lead');
+  const [close, setClose] = useState(() => (op ? op.expectedClose : new Date(Date.now() + 30 * 86_400_000).toISOString()).slice(0, 10));
 
   const valid = title.trim() && Number(value) > 0 && Number(units) > 0;
   const save = () => {
     const now = new Date().toISOString();
+    if (op) {
+      dispatch({
+        type: 'updateOpportunity',
+        id: op.id,
+        patch: { title: title.trim(), categoryId, units: Number(units), value: Number(value), expectedClose: new Date(close + 'T12:00').toISOString() },
+      });
+      if (stage !== op.stage) dispatch({ type: 'setOppStage', id: op.id, stage });
+      onClose();
+      return;
+    }
     dispatch({
       type: 'addOpportunity',
       opportunity: {
@@ -128,7 +138,11 @@ export function OpportunityModal({ customer, onClose }: { customer: Customer; on
   };
 
   return (
-    <Modal title={`New opportunity · ${customer.name}`} onClose={onClose} footer={<Footer onCancel={onClose} onSave={save} label="Create opportunity" disabled={!valid} />}>
+    <Modal
+      title={op ? `Edit opportunity · ${op.title}` : `New opportunity · ${customer.name}`}
+      onClose={onClose}
+      footer={<Footer onCancel={onClose} onSave={save} label={op ? 'Save changes' : 'Create opportunity'} disabled={!valid} />}
+    >
       <Field label="Title">
         <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Boom lifts for spring steel package" autoFocus />
       </Field>

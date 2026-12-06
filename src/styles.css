@@ -3138,3 +3138,66 @@ td .day-bar {
 .unknown-actions .select {
   min-width: 220px;
 }
+
+/* ---------- Secondary actions, pickers ---------- */
+.drawer-tools,
+.page-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.drawer-tools {
+  margin: 4px 0 0 -8px;
+}
+.page-tools {
+  margin: -8px 0 0 -10px;
+}
+.drawer-tools .btn,
+.page-tools .btn {
+  height: 28px;
+  padding: 0 8px;
+  color: var(--text-2);
+}
+.form-grid.four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.pick-list {
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  max-height: 320px;
+  overflow-y: auto;
+}
+.pick-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  text-align: left;
+  cursor: pointer;
+}
+.pick-row:last-child {
+  border-bottom: 0;
+}
+.pick-row:hover:not(:disabled) {
+  background: var(--hover);
+}
+.pick-row:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.row-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+}
+@media (max-width: 860px) {
+  .form-grid.four {
+    grid-template-columns: 1fr 1fr;
+  }
+}
