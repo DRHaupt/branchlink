@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Flag as FlagIcon, History } from 'lucide-react';
 import { useLookups, useStore } from '../data/store';
 import { validateAction } from '../data/validate';
 import type { Flag, FlagTarget } from '../data/types';
 import { fmtDate, fmtDateTime, timeAgo } from '../lib/format';
-import { Field, Modal } from './ui';
+import { Card, Field, Modal } from './ui';
 
 const key = (t: FlagTarget, id: string) => `${t}:${id}`;
 
@@ -29,6 +30,7 @@ export const flagNoun: Record<FlagTarget, string> = {
   transfer: 'transfer request',
   delivery: 'dispatch job',
   opportunity: 'opportunity',
+  asset: 'unit',
 };
 
 /** Small red flag shown next to a flagged item in lists. Renders nothing when not flagged. */
@@ -237,5 +239,126 @@ export function FlagModal({
         </div>
       )}
     </Modal>
+  );
+}
+
+export const flagTypeLabel: Record<FlagTarget, string> = {
+  customer: 'Account',
+  rental: 'Rental',
+  transfer: 'Transfer',
+  delivery: 'Dispatch job',
+  opportunity: 'Opportunity',
+  asset: 'Equipment',
+};
+
+interface FlagRow {
+  flag: Flag;
+  title: string;
+  sub: string;
+  link: string;
+  branchIds: string[];
+}
+
+/**
+ * Dashboard card listing what's flagged as important, review-due first, then newest.
+ * Narrow it with `types` and `inBranch` to fit the dashboard it's on.
+ */
+export function FlaggedCard({ types, inBranch, title = 'Flagged as important', limit = 6, hideEmpty }: { types?: FlagTarget[]; inBranch?: (branchId: string) => boolean; title?: string; limit?: number; hideEmpty?: boolean }) {
+  const { state } = useStore();
+  const { customer, asset, rental, user } = useLookups();
+  const [all, setAll] = useState(false);
+  const today = new Date().toISOString().slice(0, 10);
+
+  const rows = useMemo(() => {
+    const transfer = new Map(state.transfers.map((t) => [t.id, t]));
+    const delivery = new Map(state.deliveries.map((d) => [d.id, d]));
+    const opp = new Map(state.opportunities.map((o) => [o.id, o]));
+    const describe = (f: Flag): FlagRow | null => {
+      switch (f.targetType) {
+        case 'customer': {
+          const c = customer.get(f.targetId);
+          return c ? { flag: f, title: c.name, sub: c.accountNo, link: `/customers/${c.id}`, branchIds: c.homeBranchId ? [c.homeBranchId] : [] } : null;
+        }
+        case 'rental': {
+          const r = rental.get(f.targetId);
+          return r ? { flag: f, title: r.rentalNo, sub: customer.get(r.customerId)?.name ?? '', link: `/rentals?view=all&contract=${r.id}`, branchIds: [r.branchId] } : null;
+        }
+        case 'transfer': {
+          const t = transfer.get(f.targetId);
+          return t ? { flag: f, title: t.ref, sub: asset.get(t.assetId)?.assetNo ?? '', link: `/transfers?view=all&transfer=${t.id}`, branchIds: [t.fromBranchId, t.toBranchId] } : null;
+        }
+        case 'delivery': {
+          const d = delivery.get(f.targetId);
+          return d ? { flag: f, title: d.ref, sub: `${d.kind === 'pickup' ? 'Pickup' : 'Delivery'}, ${customer.get(d.customerId)?.name ?? ''}`, link: `/dispatch?date=${d.date}&branch=${d.branchId}&job=${d.id}`, branchIds: [d.branchId] } : null;
+        }
+        case 'opportunity': {
+          const o = opp.get(f.targetId);
+          return o ? { flag: f, title: o.title, sub: customer.get(o.customerId)?.name ?? '', link: `/customers/${o.customerId}`, branchIds: [o.branchId] } : null;
+        }
+        case 'asset': {
+          const a = asset.get(f.targetId);
+          return a ? { flag: f, title: a.assetNo, sub: a.type, link: `/assets?asset=${a.id}`, branchIds: [a.branchId, a.homeBranchId] } : null;
+        }
+      }
+    };
+    const out: FlagRow[] = [];
+    for (const f of state.flags ?? []) {
+      if (!f.active || (types && !types.includes(f.targetType))) continue;
+      const row = describe(f);
+      if (!row) continue;
+      if (inBranch && !row.branchIds.some(inBranch)) continue;
+      out.push(row);
+    }
+    const due = (r: FlagRow) => (r.flag.reviewBy && r.flag.reviewBy <= today ? 0 : 1);
+    return out.sort((x, y) => due(x) - due(y) || y.flag.updatedAt.localeCompare(x.flag.updatedAt));
+  }, [state.flags, state.transfers, state.deliveries, state.opportunities, customer, asset, rental, types, inBranch, today]);
+
+  const shown = all ? rows : rows.slice(0, limit);
+  if (hideEmpty && rows.length === 0) return null;
+  return (
+    <Card
+      flush
+      title={
+        <>
+          {title} <span className="tab-count">{rows.length}</span>
+        </>
+      }
+      actions={
+        rows.length > limit ? (
+          <button className="link-btn" onClick={() => setAll((v) => !v)}>
+            {all ? 'Show fewer' : `Show all ${rows.length}`}
+          </button>
+        ) : undefined
+      }
+    >
+      {rows.length === 0 ? (
+        <div className="empty">Nothing flagged.</div>
+      ) : (
+        <ul className="flag-list">
+          {shown.map((r) => {
+            const reviewDue = r.flag.reviewBy && r.flag.reviewBy <= today;
+            return (
+              <li key={r.flag.id}>
+                <FlagIcon size={12} className="flag-list-icon" />
+                <div className="flag-list-main">
+                  <div className="flag-list-head">
+                    <Link to={r.link} className="flag-list-title">
+                      {r.title}
+                    </Link>
+                    {r.sub && <span className="muted">{r.sub}</span>}
+                    <span className="flag-list-type">{flagTypeLabel[r.flag.targetType]}</span>
+                  </div>
+                  <div className="flag-list-reason">{r.flag.reason}</div>
+                  <div className="flag-list-meta">
+                    {user.get(r.flag.updatedBy)?.name ?? 'Someone'} · {timeAgo(r.flag.updatedAt)}
+                    {r.flag.reviewBy && <span className={reviewDue ? 't-red' : ''}> · Review {reviewDue ? 'due' : 'by'} {fmtDate(r.flag.reviewBy)}</span>}
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Card>
   );
 }

@@ -3326,3 +3326,71 @@ td .day-bar {
 .flag-history {
   max-width: 760px;
 }
+.flag-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.flag-list li {
+  display: flex;
+  gap: 10px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+}
+.flag-list li:first-child {
+  border-top: 0;
+}
+.flag-list-icon {
+  color: var(--red-600);
+  fill: currentColor;
+  margin-top: 4px;
+  flex: none;
+}
+.flag-list-main {
+  flex: 1;
+  min-width: 0;
+}
+.flag-list-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.flag-list-head .muted {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.flag-list-title {
+  font-weight: 500;
+  color: var(--text);
+  white-space: nowrap;
+}
+.flag-list-title:hover {
+  color: var(--accent);
+}
+.flag-list-type {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0 6px;
+  white-space: nowrap;
+  flex: none;
+}
+.flag-list-reason {
+  color: var(--text-2);
+  margin-top: 2px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.flag-list-meta {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 2px;
+}

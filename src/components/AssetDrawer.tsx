@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeftRight, CalendarPlus, ClipboardCheck, ExternalLink, Flag, LogIn, LogOut, Pencil, ShieldCheck, Wrench, X } from 'lucide-react';
 import { useLookups, useStore } from '../data/store';
+import { FlagButton, FlagPanel } from './Flag';
 import type { Asset } from '../data/types';
 import { exceptionTypeMeta, readinessMeta } from '../lib/meta';
 import { daysFromNow, fmtDate, fmtDateTime, fmtNumber, fmtShortDate, relativeDays } from '../lib/format';
@@ -55,6 +56,7 @@ export function AssetDrawer({ asset: a, onClose }: { asset: Asset; onClose: () =
           <RentalPill value={a.rentalStatus} />
         </div>
         <p className="drawer-note">{a.readinessNote ?? readinessMeta[a.readiness].commit}</p>
+        <FlagPanel type="asset" id={a.id} label={a.assetNo} compact />
 
         <div className="drawer-actions">
           {(a.rentalStatus === 'available' || a.rentalStatus === 'reserved') && (
@@ -92,6 +94,7 @@ export function AssetDrawer({ asset: a, onClose }: { asset: Asset; onClose: () =
           <button className="btn ghost" onClick={() => setModal('edit')}>
             <Pencil size={14} /> Edit
           </button>
+          <FlagButton type="asset" id={a.id} label={a.assetNo} />
         </div>
 
         <section className="drawer-section">

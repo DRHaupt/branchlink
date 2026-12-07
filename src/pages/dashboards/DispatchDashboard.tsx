@@ -1,15 +1,17 @@
-import { useMemo, type ReactNode } from 'react';
+import { useCallback, useMemo, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAlerts, useLookups, useStore } from '../../data/store';
 import { Card, PageHeader, Pill } from '../../components/ui';
 import { dayKey } from '../../data/seedDispatch';
 import { fmtHours, truckLoad } from '../../lib/confidence';
 import { fmtDateTime, fmtShortDate } from '../../lib/format';
-import type { DeliveryStatus } from '../../data/types';
+import type { DeliveryStatus, FlagTarget } from '../../data/types';
 import type { Tone } from '../../lib/meta';
 import { BranchPicker, Stat, todayLabel } from './common';
+import { FlaggedCard } from '../../components/Flag';
 
 const DAY = 86_400_000;
+const DISPATCH_TYPES: FlagTarget[] = ['delivery', 'rental', 'transfer'];
 const statusTone: Record<DeliveryStatus, Tone> = { scheduled: 'slate', en_route: 'amber', completed: 'green', failed: 'red' };
 const statusLabel: Record<DeliveryStatus, string> = { scheduled: 'Scheduled', en_route: 'En route', completed: 'Completed', failed: 'Failed' };
 
@@ -19,6 +21,7 @@ export function DispatchDashboard({ branchId, onBranch, switcher }: { branchId: 
   const { asset, customer, branch, truck } = useLookups();
   const { open: alerts } = useAlerts();
   const nav = useNavigate();
+  const inBranch = useCallback((id: string) => id === branchId, [branchId]);
   const today = dayKey(Date.now());
 
   const d = useMemo(() => {
@@ -133,6 +136,8 @@ export function DispatchDashboard({ branchId, onBranch, switcher }: { branchId: 
           )}
         </Card>
       </div>
+
+      <FlaggedCard types={DISPATCH_TYPES} inBranch={inBranch} title="Flagged jobs, rentals and transfers" limit={4} hideEmpty />
 
       <div className="grid-2">
         <Card title="Transfers on the road" flush actions={<Link to="/transfers?view=in_transit" className="link-sm">All transfers</Link>}>

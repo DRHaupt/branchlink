@@ -22,6 +22,8 @@ function flagTargetExists(s: DataState, type: string, id: string) {
       return s.deliveries.some((x) => x.id === id);
     case 'opportunity':
       return s.opportunities.some((x) => x.id === id);
+    case 'asset':
+      return s.assets.some((x) => x.id === id);
     default:
       return false;
   }

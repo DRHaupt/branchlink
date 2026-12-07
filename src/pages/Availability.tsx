@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeftRight, Check, Minus, X } from 'lucide-react';
 import { useLookups, useStore } from '../data/store';
+import { FlagMark } from '../components/Flag';
 import { Card, PageHeader, ReadinessPill, RentalPill } from '../components/ui';
 import { ConfidencePill, DeliverySummary, FactorList } from '../components/Confidence';
 import { TransferModal } from '../components/TransferModal';
@@ -187,7 +188,10 @@ export function Availability() {
                 <tr key={a.id} className={ev.ok ? 'clickable' : 'clickable row-dim'} onClick={() => setCheckId(a.id)}>
                   <td>
                     <div className="cell-2">
-                      <span className="mono strong">{a.assetNo}</span>
+                      <span className="mono strong">
+                        {a.assetNo}
+                        <FlagMark type="asset" id={a.id} />
+                      </span>
                       <span className="muted">
                         {a.year} {a.make} {a.model}
                       </span>

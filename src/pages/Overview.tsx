@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useLookups, useStore } from '../data/store';
 import { Plus } from 'lucide-react';
 import { AddAssetModal } from '../components/AddAssetModal';
+import { FlaggedCard } from '../components/Flag';
 import { Card, ExStatusPill, PageHeader, PriorityTag, ReadinessPill } from '../components/ui';
 import { readinessMeta, readinessOrder, exceptionTypeMeta } from '../lib/meta';
 import { daysFromNow, fmtShortDate, relativeDays } from '../lib/format';
@@ -19,6 +20,7 @@ export function Overview({ switcher }: { switcher?: React.ReactNode } = {}) {
     () => new Set(state.branches.filter((b) => region === 'all' || b.region === region).map((b) => b.id)),
     [state.branches, region],
   );
+  const inRegion = useCallback((id: string) => branchIds.has(id), [branchIds]);
   const assets = useMemo(() => state.assets.filter((a) => branchIds.has(a.branchId)), [state.assets, branchIds]);
 
   const totals = useMemo(() => {
@@ -93,6 +95,8 @@ export function Overview({ switcher }: { switcher?: React.ReactNode } = {}) {
         <Stat label="Out of service" value={totals.c.oos} sub={`${pct(totals.c.oos)}% of fleet`} tone="red" />
         <Stat label="Open exceptions" value={openEx.length} sub={`${openEx.filter((e) => !e.ownerId).length} unassigned`} tone={openEx.length ? 'amber' : undefined} link="/exceptions" />
       </div>
+
+      <FlaggedCard inBranch={region === 'all' ? undefined : inRegion} limit={4} hideEmpty />
 
       <Card
         title="Readiness by branch"

@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { ArrowDown, ArrowUp, Download, Plus, Search, X } from 'lucide-react';
 import { AddAssetModal } from '../components/AddAssetModal';
 import { useLookups, useStore } from '../data/store';
+import { FlagMark } from '../components/Flag';
 import { ReadinessPill, RentalPill } from '../components/ui';
 import { AssetDrawer } from '../components/AssetDrawer';
 import { readinessMeta, readinessOrder, rentalStatusMeta, rentalStatusOrder } from '../lib/meta';
@@ -10,15 +11,16 @@ import { daysFromNow, fmtNumber, fmtShortDate, timeAgo } from '../lib/format';
 import type { Asset } from '../data/types';
 
 type SortKey = 'assetNo' | 'type' | 'branch' | 'status' | 'readiness' | 'return' | 'inspection' | 'hours' | 'updated';
-type ViewKey = 'all' | 'available' | 'on_rent' | 'moving' | 'review' | 'oos';
+type ViewKey = 'all' | 'available' | 'on_rent' | 'moving' | 'review' | 'oos' | 'flagged';
 
-const views: { key: ViewKey; label: string; test: (a: Asset) => boolean }[] = [
+const views: { key: ViewKey; label: string; test: (a: Asset, flagged: Set<string>) => boolean }[] = [
   { key: 'all', label: 'All assets', test: () => true },
   { key: 'available', label: 'Available now', test: (a) => a.rentalStatus === 'available' && (a.readiness === 'ready' || a.readiness === 'advisory') },
   { key: 'on_rent', label: 'On rent', test: (a) => a.rentalStatus === 'on_rent' },
   { key: 'moving', label: 'Reserved or in transit', test: (a) => a.rentalStatus === 'reserved' || a.rentalStatus === 'in_transit' },
   { key: 'review', label: 'Needs review', test: (a) => a.readiness === 'review' },
   { key: 'oos', label: 'Out of service', test: (a) => a.readiness === 'oos' },
+  { key: 'flagged', label: 'Flagged', test: (a, flagged) => flagged.has(a.id) },
 ];
 
 export function Assets() {
@@ -74,12 +76,14 @@ export function Assets() {
     });
   }, [state.assets, dq, fBranch, fCat, fReady, fStatus, customer]);
 
+  const flagged = useMemo(() => new Set((state.flags ?? []).filter((f) => f.active && f.targetType === 'asset').map((f) => f.targetId)), [state.flags]);
+
   const counts = useMemo(() => {
     const c = {} as Record<ViewKey, number>;
     for (const v of views) c[v.key] = 0;
-    for (const a of base) for (const v of views) if (v.test(a)) c[v.key]++;
+    for (const a of base) for (const v of views) if (v.test(a, flagged)) c[v.key]++;
     return c;
-  }, [base]);
+  }, [base, flagged]);
 
   const rows = useMemo(() => {
     const test = views.find((v) => v.key === view)?.test ?? (() => true);
@@ -106,11 +110,11 @@ export function Assets() {
       }
     };
     return base
-      .filter(test)
+      .filter((a) => test(a, flagged))
       .map((a) => ({ a, k: val(a) }))
       .sort((x, y) => (x.k < y.k ? -1 : x.k > y.k ? 1 : 0) * sort.dir)
       .map((r) => r.a);
-  }, [base, view, sort, branch]);
+  }, [base, view, sort, branch, flagged]);
 
   // Keep the cursor on the open asset when it changes from outside (palette, URL).
   useEffect(() => {
@@ -382,7 +386,10 @@ function AssetRow({
   return (
     <tr className={cls} data-row={index} onClick={() => onOpen(index)} aria-selected={selected}>
       <td className="cell-id">
-        <span className="mono strong">{a.assetNo}</span>
+        <span className="mono strong">
+          {a.assetNo}
+          <FlagMark type="asset" id={a.id} />
+        </span>
         <span className="mono sub">{a.serial}</span>
       </td>
       <td className="cell-equip">

@@ -1,10 +1,11 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, LogIn, LogOut, Plus } from 'lucide-react';
 import { useAlerts, useLookups, useStore } from '../../data/store';
 import { Card, PageHeader, Pill, ReadinessPill } from '../../components/ui';
 import { CheckInModal, CheckOutModal } from '../../components/RentalModals';
 import { AddAssetModal } from '../../components/AddAssetModal';
+import { FlaggedCard } from '../../components/Flag';
 import { daysFromNow, fmtShortDate } from '../../lib/format';
 import { isOverdue } from '../../lib/rentals';
 import type { Asset } from '../../data/types';
@@ -53,6 +54,7 @@ export function BranchDashboard({ branchId, onBranch, switcher }: { branchId: st
     };
   }, [state, branchId]);
 
+  const inBranch = useCallback((id: string) => id === branchId, [branchId]);
   const branchAlerts = alerts.filter((a) => a.branchId === branchId).slice(0, 5);
 
   return (
@@ -202,6 +204,7 @@ export function BranchDashboard({ branchId, onBranch, switcher }: { branchId: st
               </table>
             )}
           </Card>
+          <FlaggedCard inBranch={inBranch} title="Flagged at this branch" limit={4} />
           <Card title="Alerts for this branch" flush actions={<Link to={`/alerts?branch=${branchId}`} className="link-sm">All alerts</Link>}>
             {branchAlerts.length === 0 ? (
               <div className="empty">No open alerts.</div>

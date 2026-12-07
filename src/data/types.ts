@@ -294,8 +294,8 @@ export interface Transfer {
   events: TransferEvent[];
 }
 
-/** What can be flagged as important: an account, or one of its requests. */
-export type FlagTarget = 'customer' | 'rental' | 'transfer' | 'delivery' | 'opportunity';
+/** What can be flagged as important: an account, one of its requests, or a piece of equipment. */
+export type FlagTarget = 'customer' | 'rental' | 'transfer' | 'delivery' | 'opportunity' | 'asset';
 
 export interface FlagEvent {
   id: string;

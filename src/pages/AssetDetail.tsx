@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { CalendarPlus, ChevronLeft, ClipboardCheck, Flag, LogIn, LogOut, MessageSquarePlus, Pencil, ShieldCheck, Wrench } from 'lucide-react';
 import { useLookups, useStore } from '../data/store';
 import { Card, Empty, ExStatusPill, Freshness, KV, PageHeader, Pill, PriorityTag, ReadinessPill, RentalPill } from '../components/ui';
+import { FlagButton, FlagPanel } from '../components/Flag';
 import { exceptionTypeMeta, readinessMeta } from '../lib/meta';
 import { daysFromNow, fmtDate, fmtDateTime, fmtNumber, fmtShortDate, freshness, relativeDays, timeAgo } from '../lib/format';
 import { ReadinessModal } from '../components/ReadinessModal';
@@ -127,7 +128,10 @@ export function AssetDetail() {
         <button className="btn ghost" onClick={() => setModal('edit')}>
           <Pencil size={14} /> Edit asset
         </button>
+        <FlagButton type="asset" id={a.id} label={a.assetNo} />
       </div>
+
+      <FlagPanel type="asset" id={a.id} label={a.assetNo} />
 
       {openExs.length > 0 && (
         <div className="banner banner-amber">

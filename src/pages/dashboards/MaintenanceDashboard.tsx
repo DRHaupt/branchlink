@@ -1,15 +1,17 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShieldCheck } from 'lucide-react';
 import { useLookups, useStore } from '../../data/store';
 import { Card, PageHeader, Pill } from '../../components/ui';
 import { ReadinessModal } from '../../components/ReadinessModal';
 import { InspectionModal } from '../../components/AssetModals';
+import { FlaggedCard } from '../../components/Flag';
 import { daysFromNow, fmtNumber, fmtShortDate, timeAgo } from '../../lib/format';
-import type { Asset } from '../../data/types';
+import type { Asset, FlagTarget } from '../../data/types';
 import { BranchPicker, Stat, todayLabel } from './common';
 
 const DAY = 86_400_000;
+const MAINT_TYPES: FlagTarget[] = ['asset'];
 
 /** Shop and technicians: what needs a decision, what's broken and booked, what's coming due. */
 export function MaintenanceDashboard({ branchId, onBranch, switcher }: { branchId: string; onBranch: (id: string) => void; switcher: ReactNode }) {
@@ -18,6 +20,7 @@ export function MaintenanceDashboard({ branchId, onBranch, switcher }: { branchI
   const nav = useNavigate();
   const [editing, setEditing] = useState<Asset | null>(null);
   const [inspecting, setInspecting] = useState<Asset | null>(null);
+  const inBranch = useCallback((id: string) => id === branchId, [branchId]);
   const all = branchId === 'all';
 
   const d = useMemo(() => {
@@ -164,6 +167,7 @@ export function MaintenanceDashboard({ branchId, onBranch, switcher }: { branchI
         </Card>
 
         <div className="col">
+          <FlaggedCard types={MAINT_TYPES} inBranch={branchId === 'all' ? undefined : inBranch} title="Flagged equipment" limit={4} />
           <Card title="Service due by hours" flush>
             {d.service.length === 0 ? (
               <div className="empty">No services due within 50 hours.</div>
