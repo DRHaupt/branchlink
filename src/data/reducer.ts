@@ -1,4 +1,4 @@
-import type { CreditStatus, Inspection, Priority, Truck, Contact, Customer, Rental, User, Delivery, Transfer, Asset, DataState, ExceptionStatus, Incident, Interaction, OppStage, Opportunity, OpsException, Readiness, RentalStatus } from './types';
+import type { FlagTarget, CreditStatus, Inspection, Priority, Truck, Contact, Customer, Rental, User, Delivery, Transfer, Asset, DataState, ExceptionStatus, Incident, Interaction, OppStage, Opportunity, OpsException, Readiness, RentalStatus } from './types';
 import { readinessMeta } from '../lib/meta';
 
 // Pure, deterministic state transitions shared by the browser and the API server.
@@ -38,6 +38,8 @@ export type Action =
   | { type: 'scheduleDelivery'; delivery: Delivery }
   | { type: 'updateDelivery'; id: string; patch: Partial<Delivery> }
   | { type: 'removeDelivery'; id: string }
+  | { type: 'setFlag'; targetType: FlagTarget; targetId: string; reason: string; reviewBy?: string }
+  | { type: 'clearFlag'; targetType: FlagTarget; targetId: string; reason: string }
   | { type: 'ackAlert'; key: string }
   | { type: 'unackAlert'; key: string }
   | { type: 'upsertUser'; user: User }
@@ -377,6 +379,46 @@ export function reducer(state: DataState, action: Action, meta: ActionMeta): Dat
       return { ...state, deliveries: state.deliveries.map((d) => (d.id === action.id ? { ...d, ...action.patch } : d)) };
     case 'removeDelivery':
       return { ...state, deliveries: state.deliveries.filter((d) => d.id !== action.id) };
+    case 'setFlag': {
+      const flags = state.flags ?? [];
+      const existing = flags.find((f) => f.targetType === action.targetType && f.targetId === action.targetId);
+      const reason = action.reason.trim();
+      const reviewBy = action.reviewBy || undefined;
+      if (!existing) {
+        const flag = {
+          id: uid('fl'),
+          targetType: action.targetType,
+          targetId: action.targetId,
+          active: true,
+          reason,
+          reviewBy,
+          updatedAt: now,
+          updatedBy: me,
+          events: [{ id: uid('fe'), at: now, userId: me, kind: 'flagged' as const, reason }],
+        };
+        return { ...state, flags: [...flags, flag] };
+      }
+      const kind = existing.active ? ('updated' as const) : ('flagged' as const);
+      return {
+        ...state,
+        flags: flags.map((f) =>
+          f === existing
+            ? { ...f, active: true, reason, reviewBy, updatedAt: now, updatedBy: me, events: [...f.events, { id: uid('fe'), at: now, userId: me, kind, reason }] }
+            : f,
+        ),
+      };
+    }
+    case 'clearFlag': {
+      const flags = state.flags ?? [];
+      return {
+        ...state,
+        flags: flags.map((f) =>
+          f.targetType === action.targetType && f.targetId === action.targetId
+            ? { ...f, active: false, reviewBy: undefined, updatedAt: now, updatedBy: me, events: [...f.events, { id: uid('fe'), at: now, userId: me, kind: 'cleared' as const, reason: action.reason.trim() }] }
+            : f,
+        ),
+      };
+    }
     case 'ackAlert':
       return { ...state, alertAcks: { ...state.alertAcks, [action.key]: { by: me, at: now } } };
     case 'unackAlert': {

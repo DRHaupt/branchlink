@@ -2,6 +2,7 @@ import { useDeferredValue, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Plus, Search, X } from 'lucide-react';
 import { CustomerModal } from '../components/CustomerModals';
+import { FlagMark } from '../components/Flag';
 import { useLookups, useStore } from '../data/store';
 import { Pill } from '../components/ui';
 import { creditMeta } from '../lib/meta';
@@ -10,7 +11,7 @@ import { contractValue } from '../lib/rentals';
 import { useRowNav } from '../lib/useRowNav';
 import type { Customer } from '../data/types';
 
-type ViewKey = 'all' | 'active' | 'credit' | 'incidents';
+type ViewKey = 'all' | 'flagged' | 'active' | 'credit' | 'incidents';
 
 interface Row {
   c: Customer;
@@ -19,11 +20,13 @@ interface Row {
   ytd: number;
   pipeline: number;
   incidents: number;
+  flagged: boolean;
   lastContact?: string;
 }
 
 const views: { key: ViewKey; label: string; test: (r: Row) => boolean }[] = [
   { key: 'all', label: 'All customers', test: () => true },
+  { key: 'flagged', label: 'Flagged', test: (r) => r.flagged },
   { key: 'active', label: 'Equipment on rent', test: (r) => r.onRent > 0 },
   { key: 'credit', label: 'Credit attention', test: (r) => r.c.creditStatus === 'review' || r.c.creditStatus === 'hold' },
   { key: 'incidents', label: 'Open incidents', test: (r) => r.incidents > 0 },
@@ -54,7 +57,7 @@ export function Customers() {
   // One pass over each collection to build account rollups.
   const all = useMemo<Row[]>(() => {
     const yearStart = new Date(new Date().getFullYear(), 0, 1).toISOString();
-    const acc = new Map<string, Row>(state.customers.map((c) => [c.id, { c, onRent: 0, reserved: 0, ytd: 0, pipeline: 0, incidents: 0 }]));
+    const acc = new Map<string, Row>(state.customers.map((c) => [c.id, { c, onRent: 0, reserved: 0, ytd: 0, pipeline: 0, incidents: 0, flagged: false }]));
     for (const r of state.rentals) {
       const row = acc.get(r.customerId);
       if (!row) continue;
@@ -74,8 +77,12 @@ export function Customers() {
       const row = acc.get(ix.customerId);
       if (row && (!row.lastContact || ix.at > row.lastContact)) row.lastContact = ix.at;
     }
+    for (const f of state.flags ?? []) {
+      const row = f.active && f.targetType === 'customer' ? acc.get(f.targetId) : undefined;
+      if (row) row.flagged = true;
+    }
     return [...acc.values()];
-  }, [state.customers, state.rentals, state.opportunities, state.incidents, state.interactions]);
+  }, [state.customers, state.rentals, state.opportunities, state.incidents, state.interactions, state.flags]);
 
   const base = useMemo(() => {
     const s = dq.trim().toLowerCase();
@@ -90,7 +97,7 @@ export function Customers() {
   }, [all, dq, fBranch]);
 
   const counts = useMemo(() => {
-    const c = { all: 0, active: 0, credit: 0, incidents: 0 } as Record<ViewKey, number>;
+    const c = { all: 0, flagged: 0, active: 0, credit: 0, incidents: 0 } as Record<ViewKey, number>;
     for (const r of base) for (const v of views) if (v.test(r)) c[v.key]++;
     return c;
   }, [base]);
@@ -191,7 +198,10 @@ export function Customers() {
                   }}
                 >
                   <td className="cell-id">
-                    <span className="strong-name">{r.c.name}</span>
+                    <span className="strong-name">
+                      {r.c.name}
+                      <FlagMark type="customer" id={r.c.id} />
+                    </span>
                     <span className="sub">
                       <span className="mono">{r.c.accountNo}</span> {r.c.industry}
                     </span>

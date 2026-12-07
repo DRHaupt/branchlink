@@ -39,6 +39,8 @@ const ROLES: Role[] = ['Operations', 'Branch', 'Maintenance', 'Dispatch', 'Admin
 
 /** Actions a signed-in browser may send. `upsertUser` is server-only. */
 const ACTION_TYPES = new Set<string>([
+  'setFlag',
+  'clearFlag',
   'setReadiness',
   'setTransferEligible',
   'addAssetNote',

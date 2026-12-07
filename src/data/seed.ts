@@ -1,6 +1,7 @@
 import { buildCrm } from './seedCrm';
 import { buildDispatch } from './seedDispatch';
 import type {
+  Flag,
   ActivityEntry,
   Asset,
   Branch,
@@ -387,6 +388,39 @@ export function buildSeed(now = Date.now()): DataState {
   const crm = buildCrm({ customers, assets, users, categories }, t0);
   const dispatch = buildDispatch({ branches, assets, rentals: crm.rentals, users }, t0);
 
+  // A few items already flagged as important, with history.
+  const flags: Flag[] = [];
+  const flagOn = (targetType: Flag['targetType'], targetId: string | undefined, events: [Flag['events'][number]['kind'], string, string, number][], reviewInDays?: number) => {
+    if (!targetId) return;
+    const evs = events.map(([kind, userId, reason, hoursAgo], i) => ({ id: `fe-seed-${flags.length}-${i}`, at: iso(t0 - hoursAgo * 3600_000), userId, kind, reason }));
+    const last = evs[evs.length - 1];
+    flags.push({
+      id: `fl-seed-${flags.length}`,
+      targetType,
+      targetId,
+      active: last.kind !== 'cleared',
+      reason: evs.filter((e) => e.kind !== 'cleared').pop()!.reason,
+      reviewBy: reviewInDays !== undefined && last.kind !== 'cleared' ? iso(t0 + reviewInDays * DAY).slice(0, 10) : undefined,
+      updatedAt: last.at,
+      updatedBy: last.userId,
+      events: evs,
+    });
+  };
+  const bigCustomer = [...crm.customers].sort((x, y) => (y.creditLimit ?? 0) - (x.creditLimit ?? 0))[0];
+  flagOn('customer', bigCustomer?.id, [
+    ['flagged', 'u-1', 'Largest account in the region. Contract renewal under discussion, so every job needs to go smoothly.', 24 * 20],
+    ['updated', 'u-4', 'Renewal meeting set for next month. Confirm delivery windows with the site supervisor before booking.', 30],
+  ], 25);
+  const activeRental = crm.rentals.find((r) => r.status === 'active' && r.customerId !== bigCustomer?.id);
+  flagOn('rental', activeRental?.id, [['flagged', 'u-4', 'Unit is on a critical-path job. Customer asked for a swap within 4 hours if it goes down.', 50]]);
+  const pendingTransfer = dispatch.transfers.find((t) => t.status === 'requested');
+  flagOn('transfer', pendingTransfer?.id, [['flagged', 'u-4', 'Needed for a booking that can\u2019t move. Approve today if possible.', 5]], 1);
+  const oldCustomer = crm.customers.find((c) => c.id !== bigCustomer?.id && c.creditStatus === 'good');
+  flagOn('customer', oldCustomer?.id, [
+    ['flagged', 'u-1', 'Complaint about a late delivery. Manager follow-up on their next order.', 24 * 40],
+    ['cleared', 'u-1', 'Spoke with the owner, issue resolved and next order delivered on time.', 24 * 12],
+  ]);
+
   return {
     version: DATA_VERSION,
     currentUserId: 'u-1',
@@ -403,6 +437,7 @@ export function buildSeed(now = Date.now()): DataState {
     trucks: dispatch.trucks,
     deliveries: dispatch.deliveries,
     transfers: dispatch.transfers,
+    flags,
     alertAcks: {},
   };
 }

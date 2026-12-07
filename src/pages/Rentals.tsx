@@ -5,20 +5,22 @@ import { useLookups, useStore } from '../data/store';
 import { Pill } from '../components/ui';
 import { LifecycleBar } from '../components/Lifecycle';
 import { RentalDrawer } from '../components/RentalDrawer';
+import { FlagMark } from '../components/Flag';
 import { contractStatusMeta } from '../lib/meta';
 import { fmtMoney, fmtShortDate } from '../lib/format';
 import { contractDays, contractValue, isOverdue } from '../lib/rentals';
 import { useRowNav } from '../lib/useRowNav';
 import type { Rental } from '../data/types';
 
-type ViewKey = 'out' | 'due' | 'overdue' | 'reserved' | 'returned' | 'all';
+type ViewKey = 'out' | 'due' | 'overdue' | 'reserved' | 'flagged' | 'returned' | 'all';
 const DAY = 86_400_000;
 
-const views: { key: ViewKey; label: string; test: (r: Rental, now: number) => boolean }[] = [
+const views: { key: ViewKey; label: string; test: (r: Rental, now: number, flagged: Set<string>) => boolean }[] = [
   { key: 'out', label: 'Out on rent', test: (r) => r.status === 'active' },
   { key: 'due', label: 'Due back in 7 days', test: (r, now) => r.status === 'active' && new Date(r.end).getTime() >= now && new Date(r.end).getTime() < now + 7 * DAY },
   { key: 'overdue', label: 'Overdue', test: (r) => isOverdue(r) },
   { key: 'reserved', label: 'Reserved', test: (r) => r.status === 'reserved' },
+  { key: 'flagged', label: 'Flagged', test: (r, _now, flagged) => flagged.has(r.id) },
   { key: 'returned', label: 'Returned, last 90 days', test: (r, now) => r.status === 'returned' && !!r.returnedAt && new Date(r.returnedAt).getTime() > now - 90 * DAY },
   { key: 'all', label: 'All contracts', test: () => true },
 ];
@@ -47,6 +49,7 @@ export function Rentals() {
     );
 
   const now = useMemo(() => Date.now(), []);
+  const flagged = useMemo(() => new Set((state.flags ?? []).filter((f) => f.active && f.targetType === 'rental').map((f) => f.targetId)), [state.flags]);
 
   const base = useMemo(() => {
     const s = dq.trim().toLowerCase();
@@ -64,19 +67,19 @@ export function Rentals() {
   const counts = useMemo(() => {
     const c = {} as Record<ViewKey, number>;
     for (const v of views) c[v.key] = 0;
-    for (const r of base) for (const v of views) if (v.test(r, now)) c[v.key]++;
+    for (const r of base) for (const v of views) if (v.test(r, now, flagged)) c[v.key]++;
     return c;
-  }, [base, now]);
+  }, [base, now, flagged]);
 
   const rows = useMemo(() => {
     const test = views.find((v) => v.key === view)!.test;
-    const list = base.filter((r) => test(r, now));
+    const list = base.filter((r) => test(r, now, flagged));
     // Open work sorts by what needs attention first; history by most recent.
     if (view === 'returned') return list.sort((x, y) => (y.returnedAt ?? '').localeCompare(x.returnedAt ?? ''));
     if (view === 'all') return list.sort((x, y) => y.start.localeCompare(x.start));
     if (view === 'reserved') return list.sort((x, y) => x.start.localeCompare(y.start));
     return list.sort((x, y) => x.end.localeCompare(y.end));
-  }, [base, view, now]);
+  }, [base, view, now, flagged]);
 
   const { cursor, setCursor, ref } = useRowNav(rows.length, (i) => rows[i] && set({ contract: rows[i].id }), {
     onEscape: () => set({ contract: null }),
@@ -157,10 +160,16 @@ export function Rentals() {
                     }}
                   >
                     <td className="cell-id">
-                      <span className="mono strong">{r.rentalNo}</span>
+                      <span className="mono strong">
+                        {r.rentalNo}
+                        <FlagMark type="rental" id={r.id} />
+                      </span>
                       <span className="mono sub">{r.poNumber ?? 'No PO'}</span>
                     </td>
-                    <td className="ellipsis cell-cust">{customer.get(r.customerId)?.name}</td>
+                    <td className="ellipsis cell-cust">
+                      {customer.get(r.customerId)?.name}
+                      <FlagMark type="customer" id={r.customerId} />
+                    </td>
                     <td className="cell-equip">
                       <span className="mono">{a.assetNo}</span>
                       <span className="sub">{a.type}</span>

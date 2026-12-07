@@ -10,6 +10,23 @@ function clash(s: DataState, assetId: string, start: string, end: string, except
   );
 }
 
+function flagTargetExists(s: DataState, type: string, id: string) {
+  switch (type) {
+    case 'customer':
+      return s.customers.some((x) => x.id === id);
+    case 'rental':
+      return s.rentals.some((x) => x.id === id);
+    case 'transfer':
+      return s.transfers.some((x) => x.id === id);
+    case 'delivery':
+      return s.deliveries.some((x) => x.id === id);
+    case 'opportunity':
+      return s.opportunities.some((x) => x.id === id);
+    default:
+      return false;
+  }
+}
+
 const digits = (v: string) => v.replace(/\D/g, '').length;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -28,6 +45,16 @@ function contactProblem(ct: Contact): string | null {
  */
 export function validateAction(s: DataState, action: Action): string | null {
   switch (action.type) {
+    case 'setFlag':
+    case 'clearFlag': {
+      if (!flagTargetExists(s, action.targetType, action.targetId)) return 'That record no longer exists.';
+      if (!action.reason?.trim() || action.reason.trim().length < 3) return action.type === 'setFlag' ? 'Say why this is important.' : 'Say why the flag is being cleared.';
+      if (action.reason.length > 500) return 'Keep the reason under 500 characters.';
+      const current = (s.flags ?? []).find((f) => f.targetType === action.targetType && f.targetId === action.targetId);
+      if (action.type === 'clearFlag' && !current?.active) return 'This is not flagged.';
+      if (action.type === 'setFlag' && action.reviewBy && !/^\d{4}-\d{2}-\d{2}$/.test(action.reviewBy)) return 'Enter the review date as a date.';
+      return null;
+    }
     case 'addAsset': {
       const a = action.asset;
       if (!a.assetNo?.trim()) return 'Enter an asset number.';

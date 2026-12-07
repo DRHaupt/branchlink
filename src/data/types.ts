@@ -294,6 +294,31 @@ export interface Transfer {
   events: TransferEvent[];
 }
 
+/** What can be flagged as important: an account, or one of its requests. */
+export type FlagTarget = 'customer' | 'rental' | 'transfer' | 'delivery' | 'opportunity';
+
+export interface FlagEvent {
+  id: string;
+  at: string;
+  userId: string;
+  kind: 'flagged' | 'updated' | 'cleared';
+  reason: string;
+}
+
+/** One record per flagged item. The current reason is the latest event; events keep the full history. */
+export interface Flag {
+  id: string;
+  targetType: FlagTarget;
+  targetId: string;
+  active: boolean;
+  reason: string;
+  /** Optional date the flag should be looked at again. */
+  reviewBy?: string;
+  updatedAt: string;
+  updatedBy: string;
+  events: FlagEvent[];
+}
+
 export interface AlertAck {
   by: string;
   at: string;
@@ -315,5 +340,6 @@ export interface DataState {
   trucks: Truck[];
   deliveries: Delivery[];
   transfers: Transfer[];
+  flags: Flag[];
   alertAcks: Record<string, AlertAck>;
 }

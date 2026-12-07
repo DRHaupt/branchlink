@@ -11,6 +11,7 @@ import { IncidentModal } from './CrmModals';
 import { CheckInModal, CheckOutModal } from './RentalModals';
 import { CancelBookingModal, ChangeDatesModal } from './BookingModals';
 import { Pill, ReadinessPill } from './ui';
+import { FlagButton, FlagMark, FlagPanel } from './Flag';
 
 export function RentalDrawer({ rental: r, onClose, floating }: { rental: Rental; onClose: () => void; floating?: boolean }) {
   const { state } = useStore();
@@ -43,6 +44,8 @@ export function RentalDrawer({ rental: r, onClose, floating }: { rental: Rental;
             {overdue && <Pill tone="red">Overdue</Pill>}
           </div>
 
+          <FlagPanel type="rental" id={r.id} label={r.rentalNo} compact />
+
           <div className="drawer-actions">
             {r.status === 'reserved' && (
               <button
@@ -72,6 +75,7 @@ export function RentalDrawer({ rental: r, onClose, floating }: { rental: Rental;
             <button className="btn" onClick={() => setModal('incident')}>
               <AlertCircle size={14} /> Report incident
             </button>
+            <FlagButton type="rental" id={r.id} label={r.rentalNo} />
           </div>
 
           <section className="drawer-section">
@@ -79,7 +83,8 @@ export function RentalDrawer({ rental: r, onClose, floating }: { rental: Rental;
             <dl className="props">
               <dt>Customer</dt>
               <dd>
-                <Link to={`/customers/${c.id}`}>{c.name}</Link> <span className="mono muted">{c.accountNo}</span>
+                <Link to={`/customers/${c.id}`}>{c.name}</Link>
+                <FlagMark type="customer" id={c.id} /> <span className="mono muted">{c.accountNo}</span>
               </dd>
               <dt>Asset</dt>
               <dd>

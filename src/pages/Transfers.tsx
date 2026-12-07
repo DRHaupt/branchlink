@@ -7,9 +7,10 @@ import type { Transfer, TransferStatus } from '../data/types';
 import { fmtDateTime, fmtShortDate, timeAgo } from '../lib/format';
 import { haulDays, haulKm } from '../lib/geo';
 import { useRowNav } from '../lib/useRowNav';
+import { FlagButton, FlagMark, FlagPanel } from '../components/Flag';
 import type { Tone } from '../lib/meta';
 
-type ViewKey = 'pending' | 'approved' | 'in_transit' | 'received' | 'all';
+type ViewKey = 'pending' | 'approved' | 'in_transit' | 'flagged' | 'received' | 'all';
 const DAY = 86_400_000;
 
 export const transferStatusMeta: Record<TransferStatus, { label: string; tone: Tone }> = {
@@ -21,10 +22,11 @@ export const transferStatusMeta: Record<TransferStatus, { label: string; tone: T
   cancelled: { label: 'Cancelled', tone: 'slate' },
 };
 
-const views: { key: ViewKey; label: string; test: (t: Transfer) => boolean }[] = [
+const views: { key: ViewKey; label: string; test: (t: Transfer, flagged: Set<string>) => boolean }[] = [
   { key: 'pending', label: 'Awaiting approval', test: (t) => t.status === 'requested' },
   { key: 'approved', label: 'Approved, not departed', test: (t) => t.status === 'approved' },
   { key: 'in_transit', label: 'In transit', test: (t) => t.status === 'in_transit' },
+  { key: 'flagged', label: 'Flagged', test: (t, flagged) => flagged.has(t.id) },
   { key: 'received', label: 'Received', test: (t) => t.status === 'received' },
   { key: 'all', label: 'All transfers', test: () => true },
 ];
@@ -65,16 +67,18 @@ export function Transfers() {
     });
   }, [state.transfers, dq, fBranch, asset]);
 
+  const flagged = useMemo(() => new Set((state.flags ?? []).filter((f) => f.active && f.targetType === 'transfer').map((f) => f.targetId)), [state.flags]);
+
   const counts = useMemo(() => {
     const c = {} as Record<ViewKey, number>;
-    for (const v of views) c[v.key] = base.filter(v.test).length;
+    for (const v of views) c[v.key] = base.filter((t) => v.test(t, flagged)).length;
     return c;
-  }, [base]);
+  }, [base, flagged]);
 
   const rows = useMemo(() => {
     const test = views.find((v) => v.key === view)!.test;
-    return base.filter(test).sort((x, y) => (view === 'received' || view === 'all' ? y.requestedAt.localeCompare(x.requestedAt) : x.neededBy.localeCompare(y.neededBy)));
-  }, [base, view]);
+    return base.filter((t) => test(t, flagged)).sort((x, y) => (view === 'received' || view === 'all' ? y.requestedAt.localeCompare(x.requestedAt) : x.neededBy.localeCompare(y.neededBy)));
+  }, [base, view, flagged]);
 
   const { cursor, setCursor, ref } = useRowNav(rows.length, (i) => rows[i] && set({ transfer: rows[i].id }), {
     onEscape: () => set({ transfer: null }),
@@ -144,7 +148,10 @@ export function Transfers() {
                       set({ transfer: t.id });
                     }}
                   >
-                    <td className="mono strong">{t.ref}</td>
+                    <td className="mono strong nowrap">
+                      {t.ref}
+                      <FlagMark type="transfer" id={t.id} />
+                    </td>
                     <td className="cell-equip">
                       <span className="mono">{a.assetNo}</span>
                       <span className="sub">{a.type}</span>
@@ -213,6 +220,8 @@ function TransferDrawer({ transfer: t, onClose }: { transfer: Transfer; onClose:
           <ReadinessPill value={a.readiness} short />
         </div>
 
+        <FlagPanel type="transfer" id={t.id} label={t.ref} compact />
+
         <div className="drawer-actions">
           {t.status === 'requested' && (
             <>
@@ -239,6 +248,7 @@ function TransferDrawer({ transfer: t, onClose }: { transfer: Transfer; onClose:
               Cancel request
             </button>
           )}
+          <FlagButton type="transfer" id={t.id} label={t.ref} />
         </div>
 
         <section className="drawer-section">

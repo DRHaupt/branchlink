@@ -11,6 +11,7 @@ import { checkDelivery, fmtHours, suggestSlot, truckLoad } from '../lib/confiden
 import type { Delivery, DeliveryKind, DeliveryStatus, Rental, Truck, TruckKind } from '../data/types';
 import type { Tone } from '../lib/meta';
 import { fmtShortDate } from '../lib/format';
+import { FlagButton, FlagMark, FlagPanel } from '../components/Flag';
 
 const DAY = 86_400_000;
 const HOURS = Array.from({ length: 12 }, (_, i) => 6 + i); // 06:00–17:00
@@ -190,7 +191,11 @@ export function Dispatch() {
                       title={`${j.ref} ${j.kind} ${fmtHours(j.startHour, j.endHour)}`}
                     >
                       <span className="job-top">
-                        <span className="mono">{a?.assetNo}</span>
+                        <span className="mono">
+                          {a?.assetNo}
+                          <FlagMark type="delivery" id={j.id} />
+                          <FlagMark type="rental" id={j.rentalId} />
+                        </span>
                         {j.status === 'completed' && <Check size={12} />}
                       </span>
                       <span className="job-sub">
@@ -255,7 +260,11 @@ export function Dispatch() {
                       </td>
                       <td>
                         <div className="cell-2">
-                          <span>{customer.get(q.rental.customerId)?.name}</span>
+                          <span>
+                            {customer.get(q.rental.customerId)?.name}
+                            <FlagMark type="rental" id={q.rental.id} />
+                            <FlagMark type="customer" id={q.rental.customerId} />
+                          </span>
                           <span className="muted">{q.rental.jobsite}</span>
                         </div>
                       </td>
@@ -340,6 +349,8 @@ function JobDrawer({ job: j, onClose, onReschedule }: { job: Delivery; onClose: 
             <ReadinessPill value={a.readiness} short />
           </div>
           {j.note && <p className="drawer-note">{j.note}</p>}
+          <FlagPanel type="delivery" id={j.id} label={j.ref} compact />
+          {r && <FlagPanel type="rental" id={r.id} label={r.rentalNo} compact activeOnly title={`Important contract · ${r.rentalNo}`} />}
           <div className="drawer-actions">
             {j.status === 'scheduled' && (
               <button className="btn primary" onClick={() => dispatch({ type: 'updateDelivery', id: j.id, patch: { status: 'en_route' } })}>
@@ -374,6 +385,7 @@ function JobDrawer({ job: j, onClose, onReschedule }: { job: Delivery; onClose: 
                 Cancel job
               </button>
             )}
+            <FlagButton type="delivery" id={j.id} label={j.ref} />
           </div>
 
           {check && (

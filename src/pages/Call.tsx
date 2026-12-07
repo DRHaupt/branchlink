@@ -4,6 +4,7 @@ import { Copy, Mail, MessageSquarePlus, Phone, PhoneIncoming, Search } from 'luc
 import { useLookups, useStore } from '../data/store';
 import { Card, PageHeader, Pill, ReadinessPill } from '../components/ui';
 import { InteractionModal } from '../components/CrmModals';
+import { FlagButton, FlagMark, FlagPanel } from '../components/Flag';
 import { ContactModal, CustomerModal } from '../components/CustomerModals';
 import { creditMeta, incidentTypeMeta, oppStageMeta, channelMeta } from '../lib/meta';
 import { daysFromNow, fmtMoney, fmtShortDate, timeAgo } from '../lib/format';
@@ -175,7 +176,8 @@ function CallerCard({ match, number }: { match: Match; number: string }) {
         </span>
         <div className="caller-main">
           <div className="caller-name">
-            <Link to={`/customers/${c.id}`}>{c.name}</Link> <span className="mono muted">{c.accountNo}</span>
+            <Link to={`/customers/${c.id}`}>{c.name}</Link>
+            <FlagMark type="customer" id={c.id} /> <span className="mono muted">{c.accountNo}</span>
           </div>
           <div className="muted">
             {match.contact ? [match.contact.name, match.contact.title].filter(Boolean).join(', ') : 'Calling from the main account number'}
@@ -196,11 +198,14 @@ function CallerCard({ match, number }: { match: Match; number: string }) {
               Edit contact
             </button>
           )}
+          <FlagButton type="customer" id={c.id} label={c.name} />
           <Link to={`/customers/${c.id}`} className="btn">
             Open customer
           </Link>
         </div>
       </div>
+
+      <FlagPanel type="customer" id={c.id} label={c.name} activeOnly compact />
 
       {credit && c.creditStatus !== 'good' && (
         <div className={c.creditStatus === 'hold' ? 'banner banner-red' : 'banner banner-amber'}>

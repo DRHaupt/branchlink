@@ -49,7 +49,9 @@ function replicaReducer(r: Replica, m: Internal): Replica {
   switch (m.kind) {
     case 'hydrate': {
       const u = savedUser();
-      const data = u && m.data.users.some((x) => x.id === u) ? { ...m.data, currentUserId: u } : m.data;
+      // Data saved before flags existed has no flags list.
+      const base = m.data.flags ? m.data : { ...m.data, flags: [] };
+      const data = u && base.users.some((x) => x.id === u) ? { ...base, currentUserId: u } : base;
       return { data, seq: m.seq };
     }
     case 'apply':

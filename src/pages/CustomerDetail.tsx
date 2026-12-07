@@ -7,6 +7,7 @@ import { useLookups, useStore } from '../data/store';
 import { Avatar, Card, Empty, PageHeader, Pill } from '../components/ui';
 import { LifecycleBar } from '../components/Lifecycle';
 import { RentalDrawer } from '../components/RentalDrawer';
+import { FlagButton, FlagIconButton, FlagMark, FlagPanel } from '../components/Flag';
 import { ContactModal, CreditModal, CustomerModal } from '../components/CustomerModals';
 import { CloseIncidentModal, IncidentModal, InteractionModal, OpportunityModal } from '../components/CrmModals';
 import { channelMeta, contractStatusMeta, creditMeta, incidentTypeMeta, oppStageMeta, oppStageOrder } from '../lib/meta';
@@ -75,7 +76,10 @@ export function CustomerDetail() {
     const overdue = isOverdue(r);
     return (
       <tr key={r.id} className={openRental?.id === r.id ? 'clickable row-hl' : 'clickable'} onClick={() => setOpenRental(r)}>
-        <td className="mono strong-mono">{r.rentalNo}</td>
+        <td className="mono strong-mono nowrap">
+          {r.rentalNo}
+          <FlagMark type="rental" id={r.id} />
+        </td>
         <td>
           <div className="cell-2">
             <span>
@@ -142,6 +146,7 @@ export function CustomerDetail() {
         }
         actions={
           <>
+            <FlagButton type="customer" id={c.id} label={c.name} />
             <button className="btn" onClick={() => setModal('details')}>
               <Pencil size={14} /> Edit details
             </button>
@@ -165,6 +170,8 @@ export function CustomerDetail() {
           </>
         }
       />
+
+      <FlagPanel type="customer" id={c.id} label={c.name} />
 
       {credit && c.creditStatus !== 'good' && (
         <div className={c.creditStatus === 'hold' ? 'banner banner-red' : 'banner banner-amber'}>
@@ -273,7 +280,10 @@ export function CustomerDetail() {
                         <tr key={o.id}>
                           <td>
                             <div className="cell-2">
-                              <span>{o.title}</span>
+                              <span>
+                                {o.title}
+                                <FlagMark type="opportunity" id={o.id} />
+                              </span>
                               <span className="muted">Close {fmtShortDate(o.expectedClose)}</span>
                             </div>
                           </td>
@@ -468,7 +478,8 @@ export function CustomerDetail() {
                         ))}
                       </select>
                     </td>
-                    <td className="num">
+                    <td className="num nowrap">
+                      <FlagIconButton type="opportunity" id={o.id} label={o.title} />
                       <button className="icon-btn" title="Edit opportunity" aria-label={`Edit ${o.title}`} onClick={() => setEditingOpp(o)}>
                         <Pencil size={14} />
                       </button>
