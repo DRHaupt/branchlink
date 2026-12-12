@@ -438,6 +438,7 @@ export function buildSeed(now = Date.now()): DataState {
     deliveries: dispatch.deliveries,
     transfers: dispatch.transfers,
     flags,
+    slaPolicies: [],
     alertAcks: {},
   };
 }

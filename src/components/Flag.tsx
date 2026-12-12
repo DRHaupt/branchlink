@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Who } from './Who';
 import { Link } from 'react-router-dom';
 import { Flag as FlagIcon, History } from 'lucide-react';
 import { useLookups, useStore } from '../data/store';
@@ -108,7 +109,6 @@ export function FlagPanel({ type, id, label, compact, title, activeOnly }: { typ
 }
 
 export function FlagHistory({ flag }: { flag: Flag }) {
-  const { user } = useLookups();
   const verb = { flagged: 'Flagged as important', updated: 'Reason updated', cleared: 'Flag cleared' } as const;
   return (
     <ul className="timeline flag-history">
@@ -117,7 +117,7 @@ export function FlagHistory({ flag }: { flag: Flag }) {
           <div className="tl-head">
             <span className="strong">{verb[ev.kind]}</span>
             <span className="muted">
-              {user.get(ev.userId)?.name ?? 'Someone'} · {fmtDateTime(ev.at)}
+              <Who id={ev.userId} /> · {fmtDateTime(ev.at)}
             </span>
           </div>
           <div className="tl-body">{ev.reason}</div>

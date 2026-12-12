@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -23,6 +23,8 @@ import {
   FileText,
   Truck,
   Users,
+  Timer,
+  History,
 } from 'lucide-react';
 import { useAlerts, useLookups, useStore } from '../data/store';
 import { Avatar, Modal } from './ui';
@@ -32,6 +34,9 @@ import { api } from '../lib/api';
 import { getTheme, setTheme, type ThemePref } from '../lib/theme';
 import { CommandPalette } from './CommandPalette';
 import { AlertBell } from './AlertBell';
+import { ChangeToasts } from './ChangeToasts';
+import { HelpButton } from './HelpButton';
+import { slaItems } from '../lib/sla';
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
@@ -63,6 +68,7 @@ export function Layout() {
   let overdue = 0;
   const now = Date.now();
   for (const r of state.rentals) if (r.status === 'active' && new Date(r.end).getTime() < now) overdue++;
+  const slaBreached = useMemo(() => slaItems(state, now).filter((i) => i.state === 'breached').length, [state, Math.floor(now / 60_000)]);
 
   return (
     <div className={navOpen ? 'shell nav-open' : 'shell'}>
@@ -91,6 +97,10 @@ export function Layout() {
           <NavItem to="/transfers" icon={ArrowLeftRight} label="Transfers" count={pendingTransfers} />
           <NavItem to="/alerts" icon={Bell} label="Alerts" count={alertCount} />
           <div className="nav-gap" />
+          <div className="nav-group">Tracking</div>
+          <NavItem to="/sla" icon={Timer} label="SLA tracker" count={slaBreached} />
+          <NavItem to="/activity" icon={History} label="Recent changes" />
+          <div className="nav-gap" />
           <NavItem to="/standards" icon={BookOpen} label="Data standards" />
           {isAdmin && <NavItem to="/admin/users" icon={UserCog} label="Users and access" />}
         </nav>
@@ -111,6 +121,7 @@ export function Layout() {
             <kbd>{isMac ? '⌘' : 'Ctrl'} K</kbd>
           </button>
           <div className="topbar-right">
+            <HelpButton />
             <AlertBell />
           </div>
         </header>
@@ -120,6 +131,7 @@ export function Layout() {
         </main>
       </div>
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+      <ChangeToasts />
     </div>
   );
 }

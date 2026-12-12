@@ -19,6 +19,7 @@ export const COLLECTIONS = [
   'deliveries',
   'transfers',
   'flags',
+  'slaPolicies',
 ] as const satisfies readonly (keyof DataState)[];
 
 type Collection = (typeof COLLECTIONS)[number];

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Who } from './Who';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeftRight, CalendarPlus, ClipboardCheck, ExternalLink, Flag, LogIn, LogOut, Pencil, ShieldCheck, Wrench, X } from 'lucide-react';
 import { useLookups, useStore } from '../data/store';
@@ -16,7 +17,7 @@ import { ReserveModal } from './BookingModals';
 
 export function AssetDrawer({ asset: a, onClose }: { asset: Asset; onClose: () => void }) {
   const { state } = useStore();
-  const { branch, customer, category, user, rentalsByAsset } = useLookups();
+  const { branch, customer, category, rentalsByAsset } = useLookups();
   const nav = useNavigate();
   const [modal, setModal] = useState<null | 'readiness' | 'exception' | 'transfer' | 'checkout' | 'checkin' | 'reserve' | 'edit' | 'inspection' | 'service'>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -225,7 +226,7 @@ export function AssetDrawer({ asset: a, onClose }: { asset: Asset; onClose: () =
                 <span>{ev.action}</span>
                 {ev.detail && <span className="muted"> – {ev.detail}</span>}
                 <div className="activity-meta">
-                  {user.get(ev.userId)?.name}, {fmtDateTime(ev.at)}
+                  <Who id={ev.userId} />, {fmtDateTime(ev.at)}
                 </div>
               </li>
             ))}

@@ -4,6 +4,7 @@ import { useLookups, useStore } from '../data/store';
 import { Plus } from 'lucide-react';
 import { AddAssetModal } from '../components/AddAssetModal';
 import { FlaggedCard } from '../components/Flag';
+import { SlaCard } from './Sla';
 import { Card, ExStatusPill, PageHeader, PriorityTag, ReadinessPill } from '../components/ui';
 import { readinessMeta, readinessOrder, exceptionTypeMeta } from '../lib/meta';
 import { daysFromNow, fmtShortDate, relativeDays } from '../lib/format';
@@ -97,6 +98,7 @@ export function Overview({ switcher }: { switcher?: React.ReactNode } = {}) {
       </div>
 
       <FlaggedCard inBranch={region === 'all' ? undefined : inRegion} limit={4} hideEmpty />
+      <SlaCard inBranch={region === 'all' ? undefined : inRegion} limit={5} hideEmpty />
 
       <Card
         title="Readiness by branch"

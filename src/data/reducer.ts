@@ -1,4 +1,4 @@
-import type { FlagTarget, CreditStatus, Inspection, Priority, Truck, Contact, Customer, Rental, User, Delivery, Transfer, Asset, DataState, ExceptionStatus, Incident, Interaction, OppStage, Opportunity, OpsException, Readiness, RentalStatus } from './types';
+import type { SlaPolicy, FlagTarget, CreditStatus, Inspection, Priority, Truck, Contact, Customer, Rental, User, Delivery, Transfer, Asset, DataState, ExceptionStatus, Incident, Interaction, OppStage, Opportunity, OpsException, Readiness, RentalStatus } from './types';
 import { readinessMeta } from '../lib/meta';
 
 // Pure, deterministic state transitions shared by the browser and the API server.
@@ -39,6 +39,7 @@ export type Action =
   | { type: 'updateDelivery'; id: string; patch: Partial<Delivery> }
   | { type: 'removeDelivery'; id: string }
   | { type: 'setFlag'; targetType: FlagTarget; targetId: string; reason: string; reviewBy?: string }
+  | { type: 'saveSlaPolicy'; policy: Pick<SlaPolicy, 'id' | 'kind' | 'key' | 'label' | 'targetHours'> }
   | { type: 'clearFlag'; targetType: FlagTarget; targetId: string; reason: string }
   | { type: 'ackAlert'; key: string }
   | { type: 'unackAlert'; key: string }
@@ -90,8 +91,14 @@ export function reducer(state: DataState, action: Action, meta: ActionMeta): Dat
   let n = 0;
   const uid = (p: string) => `${p}-${meta.seq.toString(36)}-${(n++).toString(36)}`;
   switch (action.type) {
-    case 'setReadiness':
-      return updateAsset(state, action.assetId, (a) => {
+    case 'setReadiness': {
+      // Back to rental ready closes the shop turnaround on the unit's last failed return.
+      const backInFleet = action.readiness === 'ready' || action.readiness === 'advisory';
+      const pending = backInFleet
+        ? state.rentals.filter((r) => r.assetId === action.assetId && r.status === 'returned' && r.returnedAt && !r.releasedAt).sort((x, y) => (y.returnedAt ?? '').localeCompare(x.returnedAt ?? ''))[0]
+        : undefined;
+      const withRelease = pending ? { ...state, rentals: state.rentals.map((r) => (r === pending ? { ...r, releasedAt: now } : r)) } : state;
+      return updateAsset(withRelease, action.assetId, (a) => {
         let rentalStatus: RentalStatus = a.rentalStatus;
         if (action.readiness === 'oos' && a.rentalStatus === 'available') rentalStatus = 'in_shop';
         if (action.readiness !== 'oos' && action.readiness !== 'review' && a.rentalStatus === 'in_shop') rentalStatus = 'available';
@@ -114,6 +121,7 @@ export function reducer(state: DataState, action: Action, meta: ActionMeta): Dat
           ],
         };
       });
+    }
     case 'setTransferEligible':
       return updateAsset(state, action.assetId, (a) => ({
         ...a,
@@ -407,6 +415,13 @@ export function reducer(state: DataState, action: Action, meta: ActionMeta): Dat
             : f,
         ),
       };
+    }
+    case 'saveSlaPolicy': {
+      const policy = { ...action.policy, updatedAt: now, updatedBy: me };
+      const list = state.slaPolicies ?? [];
+      return list.some((p) => p.id === policy.id)
+        ? { ...state, slaPolicies: list.map((p) => (p.id === policy.id ? policy : p)) }
+        : { ...state, slaPolicies: [...list, policy] };
     }
     case 'clearFlag': {
       const flags = state.flags ?? [];

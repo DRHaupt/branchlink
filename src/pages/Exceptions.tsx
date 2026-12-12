@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Who } from '../components/Who';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ChevronLeft } from 'lucide-react';
 import { useLookups, useStore } from '../data/store';
@@ -257,9 +258,9 @@ export function ExceptionDetail() {
               {e.events.map((ev) => (
                 <li key={ev.id} className={`tl-${ev.kind}`}>
                   <div className="tl-head">
-                    <span className={ev.kind === 'comment' ? '' : 'strong'}>{ev.kind === 'comment' ? `${ev.userId ? user.get(ev.userId)?.name : 'System'} commented` : ev.text}</span>
+                    <span className={ev.kind === 'comment' ? '' : 'strong'}>{ev.kind === 'comment' ? <><Who id={ev.userId} /> commented</> : ev.text}</span>
                     <span className="muted">
-                      {ev.kind !== 'comment' && (ev.userId ? `${user.get(ev.userId)?.name} · ` : 'System · ')}
+                      {ev.kind !== 'comment' && (ev.userId ? <><Who id={ev.userId} /> · </> : 'System · ')}
                       {fmtDateTime(ev.at)}
                     </span>
                   </div>

@@ -3394,3 +3394,146 @@ td .day-bar {
   font-size: 12px;
   margin-top: 2px;
 }
+
+/* ---------- Who changed it ---------- */
+.who-branch {
+  color: var(--muted);
+}
+
+/* ---------- Change pop-ups ---------- */
+.toasts {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(360px, calc(100vw - 32px));
+}
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 10px 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow-pop);
+  animation: toast-in 0.16s ease-out;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.toast-main {
+  flex: 1;
+  min-width: 0;
+}
+.toast-who {
+  font-size: 12px;
+}
+.toast-what {
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+.toast-what a {
+  color: var(--text);
+}
+.toast-what a:hover {
+  color: var(--accent);
+}
+.check-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.table-foot {
+  display: flex;
+  justify-content: center;
+  padding: 12px;
+  border-top: 1px solid var(--border);
+}
+.activity-table td .sub {
+  font-size: 12px;
+}
+
+/* ---------- SLA ---------- */
+.stats.stats-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+.sla-bar {
+  display: inline-block;
+  width: 96px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--slate-100);
+  overflow: hidden;
+  vertical-align: middle;
+}
+.sla-bar i {
+  display: block;
+  height: 100%;
+  background: var(--emerald-600);
+}
+.sla-bar.sla-at_risk i {
+  background: var(--amber-500);
+}
+.sla-bar.sla-breached i,
+.sla-bar.sla-missed i {
+  background: var(--red-600);
+}
+.tab-count.t-red {
+  color: var(--red-700);
+}
+
+/* ---------- Get help ---------- */
+.help-btn {
+  height: 30px;
+}
+.help-basics {
+  margin-top: 4px;
+  padding: 10px 12px;
+  background: var(--surface-sunk);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+}
+.help-basics .props {
+  margin-top: 6px;
+  font-size: 12px;
+  grid-template-columns: 120px 1fr;
+}
+.help-basics dd {
+  overflow-wrap: anywhere;
+  color: var(--text-2);
+}
+.help-done {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  color: var(--emerald-700);
+}
+.help-done .strong {
+  color: var(--text);
+}
+.help-done p {
+  margin: 4px 0 0;
+}
+.auth-help {
+  margin-top: 8px;
+  text-align: center;
+  justify-content: center;
+}
+@media (max-width: 640px) {
+  .help-label {
+    display: none;
+  }
+  .stats.stats-4 {
+    grid-template-columns: 1fr 1fr;
+  }
+}

@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { buildSeed, DATA_VERSION } from './seed';
+import { describeAction } from '../lib/describe';
 import type { DataState, Rental } from './types';
 import { deriveAlerts } from '../lib/alerts';
 import { LOCAL_ACTIONS, reducer, type Action, type ActionMeta } from './reducer';
@@ -50,7 +51,7 @@ function replicaReducer(r: Replica, m: Internal): Replica {
     case 'hydrate': {
       const u = savedUser();
       // Data saved before flags existed has no flags list.
-      const base = m.data.flags ? m.data : { ...m.data, flags: [] };
+      const base = { ...m.data, flags: m.data.flags ?? [], slaPolicies: m.data.slaPolicies ?? [] };
       const data = u && base.users.some((x) => x.id === u) ? { ...base, currentUserId: u } : base;
       return { data, seq: m.seq };
     }
@@ -62,7 +63,18 @@ function replicaReducer(r: Replica, m: Internal): Replica {
   }
 }
 
+/** One change as people see it: who, when, and what in plain words. */
+export interface ChangeEntry {
+  seq: number;
+  at: string;
+  actor: string;
+  type: Action['type'];
+  text: string;
+  link?: string;
+}
+
 interface Store {
+  feed: ChangeEntry[];
   state: DataState;
   dispatch: (action: Action) => void;
   newId: (prefix: string) => string;
@@ -87,6 +99,13 @@ async function fetchState(): Promise<{ state: DataState; seq: number }> {
 export function DataProvider({ children, mode, onUnauthorized }: { children: ReactNode; mode: 'server' | 'local'; onUnauthorized: () => void }) {
   const [replica, send] = useReducer(replicaReducer, { data: null, seq: 0 });
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [feed, setFeed] = useState<ChangeEntry[]>([]);
+  /** Describe a change against the state just before it, so removed records still have names. */
+  const record = useCallback((action: Action, meta: ActionMeta, before: DataState | null) => {
+    if (!before || action.type === 'reset') return;
+    const d = describeAction(before, action);
+    setFeed((f) => (f.some((x) => x.seq === meta.seq) ? f : [{ seq: meta.seq, at: meta.at, actor: meta.actor, type: action.type, ...d }, ...f].slice(0, 300)));
+  }, []);
   const latest = useRef(replica);
   latest.current = replica;
   const unauthorized = useRef(onUnauthorized);
@@ -137,11 +156,14 @@ export function DataProvider({ children, mode, onUnauthorized }: { children: Rea
         return;
       }
       const cur = latest.current.seq;
-      if (msg.meta.seq === cur + 1) send({ kind: 'apply', action: msg.action, meta: msg.meta });
+      if (msg.meta.seq === cur + 1) {
+        record(msg.action, msg.meta, latest.current.data);
+        send({ kind: 'apply', action: msg.action, meta: msg.meta });
+      }
       else if (msg.meta.seq > cur + 1) refetch();
     };
     return () => es.close();
-  }, [mode, refetch, fail]);
+  }, [mode, refetch, fail, record]);
 
   // Browser-only persistence for local mode.
   useEffect(() => {
@@ -177,7 +199,11 @@ export function DataProvider({ children, mode, onUnauthorized }: { children: Rea
         }
         if (action.type === 'reset') send({ kind: 'hydrate', data: { ...buildSeed(), currentUserId: actor }, seq: 0 });
         // Time-based seq keeps generated ids unique across page reloads in browser-only mode.
-        else send({ kind: 'apply', action, meta: { seq: Math.max(cur.seq + 1, Date.now()), at: new Date().toISOString(), actor } });
+        else {
+          const meta = { seq: Math.max(cur.seq + 1, Date.now()), at: new Date().toISOString(), actor };
+          record(action, meta, cur.data);
+          send({ kind: 'apply', action, meta });
+        }
         return;
       }
       api<{ reload?: boolean; meta?: ActionMeta }>('/api/actions', { body: { action } })
@@ -185,19 +211,22 @@ export function DataProvider({ children, mode, onUnauthorized }: { children: Rea
           if (body.reload) refetch();
           else if (body.meta) {
             const seqNow = latest.current.seq;
-            if (body.meta.seq === seqNow + 1) send({ kind: 'apply', action, meta: body.meta });
+            if (body.meta.seq === seqNow + 1) {
+              record(action, body.meta, latest.current.data);
+              send({ kind: 'apply', action, meta: body.meta });
+            }
             else if (body.meta.seq > seqNow + 1) refetch();
           }
           setSyncError(null);
         })
         .catch((err) => fail(err, 'Change not saved: '));
     },
-    [mode, refetch, fail],
+    [mode, refetch, fail, record],
   );
 
   const value = useMemo(
-    () => (replica.data ? { state: replica.data, dispatch, newId: makeId, mode, syncError } : null),
-    [replica.data, dispatch, mode, syncError],
+    () => (replica.data ? { state: replica.data, dispatch, newId: makeId, mode, syncError, feed } : null),
+    [replica.data, dispatch, mode, syncError, feed],
   );
 
   if (!value) {

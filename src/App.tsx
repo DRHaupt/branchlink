@@ -17,6 +17,8 @@ import { Rentals } from './pages/Rentals';
 import { Dispatch } from './pages/Dispatch';
 import { Transfers } from './pages/Transfers';
 import { Alerts } from './pages/Alerts';
+import { Activity } from './pages/Activity';
+import { Sla } from './pages/Sla';
 
 export function App() {
   return (
@@ -39,6 +41,8 @@ export function App() {
             <Route path="dispatch" element={<Dispatch />} />
             <Route path="transfers" element={<Transfers />} />
             <Route path="alerts" element={<Alerts />} />
+            <Route path="sla" element={<Sla />} />
+            <Route path="activity" element={<Activity />} />
             <Route path="field" element={<Field />} />
             <Route path="admin/users" element={<Users />} />
             <Route path="standards" element={<Standards />} />

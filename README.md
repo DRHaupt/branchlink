@@ -189,3 +189,21 @@ src/
   components/  layout shell, shared UI, modals
   pages/       one file per screen
 ```
+
+## Getting help (DeskForge)
+
+Every page has a **Get help** button in the top bar. It opens a short form (category, urgency, summary, what happened) and shows the basics that go with it: the person's name, email, role and branch, the page and record they were on, browser, screen size and time.
+
+**With an API key:** the ticket is created straight in DeskForge (`helpdesk.drhaupt.ca`) under the person's own email, and they get the ticket number and a link.
+1. In DeskForge, open Administration → API keys and create a key with the permissions `ticket.create` and `ticket.create_on_behalf`.
+2. On the BranchLink server, run `sudo ./deploy/helpdesk-key.sh` and paste the key. It checks the key, saves it to `/etc/branchlink/branchlink.env` and restarts BranchLink.
+3. If the ticket type has required fields, add them as JSON, for example `DESKFORGE_FIELDS={"location":"Remote"}`, then run `sudo systemctl restart branchlink`.
+
+Settings: `DESKFORGE_URL` (default `https://helpdesk.drhaupt.ca`), `DESKFORGE_API_KEY`, `DESKFORGE_TICKET_TYPE` (default `incident`), `DESKFORGE_FIELDS`. Tickets are titled `BranchLink: <summary>` and tagged `branchlink`.
+
+**Without a key:** the form copies the details to the clipboard and opens the DeskForge portal so the person can paste them into a new ticket. The sign-in page and the "data service isn't answering" page also link to the help desk.
+
+## Tracking
+
+- **Recent changes** (`/activity`): every change, with who made it, their branch and what changed. Filter by branch, person or text. Changes other people make also pop up in the bottom-right corner; each person can turn this off on that page.
+- **SLA tracker** (`/sla`): response targets for exceptions (by severity), service incidents (by type), transfer decisions and shop turnaround after a return. Items show as on track, due soon (75% of the target used), breached, met or missed. Admins can change the targets. Dashboards show the items closest to breaching.

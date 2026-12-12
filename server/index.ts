@@ -3,6 +3,7 @@ import { buildSeed, DATA_VERSION } from '../src/data/seed';
 import { LOCAL_ACTIONS, reducer, type Action, type ActionMeta } from '../src/data/reducer';
 import type { DataState, Role, User } from '../src/data/types';
 import { validateAction } from '../src/data/validate';
+import { createTicket, helpdeskConfig, HelpdeskError, type HelpRequest } from './helpdesk';
 import { loadState, logEvent, migrate, pool, writeAll, writeDiff, type OrderMap } from './db';
 import {
   activeAdminCount,
@@ -40,6 +41,7 @@ const ROLES: Role[] = ['Operations', 'Branch', 'Maintenance', 'Dispatch', 'Admin
 /** Actions a signed-in browser may send. `upsertUser` is server-only. */
 const ACTION_TYPES = new Set<string>([
   'setFlag',
+  'saveSlaPolicy',
   'clearFlag',
   'setReadiness',
   'setTransferEligible',
@@ -82,7 +84,7 @@ const ACTION_TYPES = new Set<string>([
   'checkIn',
   'reset',
 ]);
-const ADMIN_ACTIONS = new Set<string>(['reset', 'setCredit', 'saveTruck', 'removeTruck']);
+const ADMIN_ACTIONS = new Set<string>(['reset', 'setCredit', 'saveTruck', 'removeTruck', 'saveSlaPolicy']);
 
 let state: DataState;
 let seq = 0;
@@ -355,6 +357,39 @@ function handleEvents(req: http.IncomingMessage, res: http.ServerResponse, ctx: 
   });
 }
 
+/** Recent changes for everyone signed in: who, when and the action, newest first. */
+async function handleChanges(url: URL, res: http.ServerResponse) {
+  const limit = Math.min(300, Math.max(1, Number(url.searchParams.get('limit') ?? 100)));
+  const before = Number(url.searchParams.get('before') ?? 0);
+  const { rows } = before > 0
+    ? await pool.query("SELECT seq, at, actor, type, action FROM events WHERE seq < $1 AND type <> 'reset' ORDER BY seq DESC LIMIT $2", [before, limit])
+    : await pool.query("SELECT seq, at, actor, type, action FROM events WHERE type <> 'reset' ORDER BY seq DESC LIMIT $1", [limit]);
+  send(res, 200, { events: rows });
+}
+
+async function handleHelp(req: http.IncomingMessage, res: http.ServerResponse, ctx: AuthContext) {
+  checkCsrf(req);
+  const body = await readJson<HelpRequest>(req);
+  const u = state.users.find((x) => x.id === ctx.account.userId);
+  const who = {
+    email: ctx.account.email,
+    name: u?.name ?? ctx.account.email,
+    role: u?.role ?? '',
+    branch: state.branches.find((b) => b.id === u?.branchId)?.name ?? '',
+  };
+  try {
+    const t = await createTicket(body, who);
+    log('help ticket created', { number: t.number, actor: ctx.account.userId });
+    send(res, 200, t);
+  } catch (e) {
+    if (e instanceof HelpdeskError) {
+      if (e.status >= 500) log('help ticket failed', { error: e.message });
+      throw new HttpError(e.status, e.message);
+    }
+    throw e;
+  }
+}
+
 async function handleAudit(url: URL, res: http.ServerResponse) {
   const limit = Math.min(500, Math.max(1, Number(url.searchParams.get('limit') ?? 100)));
   const { rows } = await pool.query('SELECT seq, at, actor, type, action FROM events ORDER BY seq DESC LIMIT $1', [limit]);
@@ -382,6 +417,9 @@ const server = http.createServer((req, res) => {
     if (route === 'GET /api/state') return send(res, 200, { state: { ...state, currentUserId: ctx.account.userId }, seq });
     if (route === 'POST /api/actions') return handleAction(req, res, ctx);
     if (route === 'GET /api/events') return handleEvents(req, res, ctx);
+    if (route === 'GET /api/changes') return handleChanges(url, res);
+    if (route === 'GET /api/help') return send(res, 200, helpdeskConfig());
+    if (route === 'POST /api/help') return handleHelp(req, res, ctx);
 
     if (url.pathname.startsWith('/api/admin/') || route === 'GET /api/audit') {
       if (!ctx.account.isAdmin) throw new HttpError(403, 'Only administrators can do that.');

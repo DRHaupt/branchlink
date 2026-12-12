@@ -6,6 +6,7 @@ import { Card, PageHeader, Pill, ReadinessPill } from '../../components/ui';
 import { CheckInModal, CheckOutModal } from '../../components/RentalModals';
 import { AddAssetModal } from '../../components/AddAssetModal';
 import { FlaggedCard } from '../../components/Flag';
+import { SlaCard } from '../Sla';
 import { daysFromNow, fmtShortDate } from '../../lib/format';
 import { isOverdue } from '../../lib/rentals';
 import type { Asset } from '../../data/types';
@@ -204,6 +205,7 @@ export function BranchDashboard({ branchId, onBranch, switcher }: { branchId: st
               </table>
             )}
           </Card>
+          <SlaCard inBranch={inBranch} limit={4} />
           <FlaggedCard inBranch={inBranch} title="Flagged at this branch" limit={4} />
           <Card title="Alerts for this branch" flush actions={<Link to={`/alerts?branch=${branchId}`} className="link-sm">All alerts</Link>}>
             {branchAlerts.length === 0 ? (

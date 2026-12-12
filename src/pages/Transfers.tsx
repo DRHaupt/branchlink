@@ -1,4 +1,5 @@
 import { useDeferredValue, useMemo, useState } from 'react';
+import { Who } from '../components/Who';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Search, X } from 'lucide-react';
 import { useLookups, useStore } from '../data/store';
@@ -193,7 +194,7 @@ export function Transfers() {
 
 function TransferDrawer({ transfer: t, onClose }: { transfer: Transfer; onClose: () => void }) {
   const { dispatch } = useStore();
-  const { asset, branch, user, rental, customer } = useLookups();
+  const { asset, branch, rental, customer } = useLookups();
   const [modal, setModal] = useState<null | 'depart' | 'reject'>(null);
   const a = asset.get(t.assetId)!;
   const r = t.rentalId ? rental.get(t.rentalId) : undefined;
@@ -310,7 +311,7 @@ function TransferDrawer({ transfer: t, onClose }: { transfer: Transfer; onClose:
               <li key={e.id}>
                 <span>{e.text}</span>
                 <div className="activity-meta">
-                  {e.userId ? user.get(e.userId)?.name : 'System'}, {fmtDateTime(e.at)}
+                  {e.userId ? <Who id={e.userId} /> : 'System'}, {fmtDateTime(e.at)}
                 </div>
               </li>
             ))}

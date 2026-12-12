@@ -68,6 +68,18 @@ EOF
 else
   echo "Keeping existing settings."
 fi
+if ! grep -q 'DESKFORGE_' "$ENV_FILE"; then
+  cat >>"$ENV_FILE" <<'EOF'
+
+# Get help button: create tickets in the DeskForge help desk.
+# Set the key with: sudo ./deploy/helpdesk-key.sh
+DESKFORGE_URL=https://helpdesk.drhaupt.ca
+# DESKFORGE_API_KEY=
+# DESKFORGE_TICKET_TYPE=incident
+# Required custom fields for that ticket type, as JSON:
+# DESKFORGE_FIELDS={"location":"Remote"}
+EOF
+fi
 chown root:"$APP_USER" "$ENV_FILE"
 chmod 640 "$ENV_FILE"
 DB_PASS=$(sed -n 's#^DATABASE_URL=postgres://[^:]*:\([^@]*\)@.*#\1#p' "$ENV_FILE")

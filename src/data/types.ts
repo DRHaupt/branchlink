@@ -319,6 +319,23 @@ export interface Flag {
   events: FlagEvent[];
 }
 
+/** What an SLA measures. */
+export type SlaKind = 'exception' | 'incident' | 'transfer' | 'turnaround';
+
+/**
+ * A service-level target. `key` narrows it within its kind: the priority for
+ * exceptions, the incident type for incidents, 'all' for the others.
+ */
+export interface SlaPolicy {
+  id: string;
+  kind: SlaKind;
+  key: string;
+  label: string;
+  targetHours: number;
+  updatedAt?: string;
+  updatedBy?: string;
+}
+
 export interface AlertAck {
   by: string;
   at: string;
@@ -341,5 +358,6 @@ export interface DataState {
   deliveries: Delivery[];
   transfers: Transfer[];
   flags: Flag[];
+  slaPolicies: SlaPolicy[];
   alertAcks: Record<string, AlertAck>;
 }

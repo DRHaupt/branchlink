@@ -1,4 +1,5 @@
 import type { Action } from './reducer';
+import { DEFAULT_SLA } from '../lib/sla';
 import type { Contact, DataState } from './types';
 
 const DAY = 86_400_000;
@@ -47,6 +48,14 @@ function contactProblem(ct: Contact): string | null {
  */
 export function validateAction(s: DataState, action: Action): string | null {
   switch (action.type) {
+    case 'saveSlaPolicy': {
+      const d = DEFAULT_SLA.find((x) => x.id === action.policy.id);
+      if (!d || d.kind !== action.policy.kind || d.key !== action.policy.key) return 'Unknown SLA target.';
+      const h = action.policy.targetHours;
+      if (!Number.isFinite(h) || h < 0.5 || h > 2000) return 'Enter a target between half an hour and 2000 hours.';
+      if (!action.policy.label?.trim()) return 'Enter a name for the target.';
+      return null;
+    }
     case 'setFlag':
     case 'clearFlag': {
       if (!flagTargetExists(s, action.targetType, action.targetId)) return 'That record no longer exists.';

@@ -57,7 +57,12 @@ export function SignIn({ onSignedIn, notice }: { onSignedIn: (me: Me) => void; n
         <button className="btn primary block" type="submit" disabled={busy || !email || !password}>
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
-        <p className="auth-foot">Accounts are set up by your BranchLink administrator. If you've forgotten your password, ask them to reset it.</p>
+        <p className="auth-foot">
+          Accounts are set up by your BranchLink administrator. Forgotten your password or can't sign in?{' '}
+          <a href={helpLink('Can’t sign in to BranchLink')} target="_blank" rel="noreferrer">
+            Get help
+          </a>
+        </p>
       </form>
     </main>
   );
@@ -147,6 +152,16 @@ export function ChangePasswordScreen({ email, onDone, onSignOut }: { email: stri
   );
 }
 
+/** The help desk's ticket form. The API is unreachable here, so details are copied for pasting. */
+function helpLink(_topic: string) {
+  return 'https://helpdesk.drhaupt.ca/portal/new?type=incident';
+}
+
+function copyDetails(problem: string) {
+  const text = [problem, '', `Address: ${window.location.href}`, `Time: ${new Date().toLocaleString('en-CA')}`, `Browser: ${navigator.userAgent}`].join('\n');
+  navigator.clipboard?.writeText(text).catch(() => {});
+}
+
 export function ServerUnavailable({ onRetry }: { onRetry: () => void }) {
   return (
     <main className="auth">
@@ -157,6 +172,9 @@ export function ServerUnavailable({ onRetry }: { onRetry: () => void }) {
         <button className="btn primary block" onClick={onRetry}>
           Try again
         </button>
+        <a className="btn block auth-help" href={helpLink('BranchLink data service not answering')} target="_blank" rel="noreferrer" onClick={() => copyDetails('BranchLink shows "Can\'t reach the server": the data service isn\'t answering.')}>
+          Get help from IT
+        </a>
       </div>
     </main>
   );

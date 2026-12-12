@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Who } from '../components/Who';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { CalendarPlus, ChevronLeft, ClipboardCheck, Flag, LogIn, LogOut, MessageSquarePlus, Pencil, ShieldCheck, Wrench } from 'lucide-react';
 import { useLookups, useStore } from '../data/store';
@@ -20,7 +21,7 @@ type Tab = 'overview' | 'rentals' | 'inspections' | 'service' | 'activity';
 export function AssetDetail() {
   const { id } = useParams();
   const { state, dispatch } = useStore();
-  const { branch, customer, category, user, rentalsByAsset } = useLookups();
+  const { branch, customer, category, rentalsByAsset } = useLookups();
   const [openRental, setOpenRental] = useState<string | null>(null);
   const nav = useNavigate();
   const [tab, setTab] = useState<Tab>('overview');
@@ -398,7 +399,7 @@ export function AssetDetail() {
                 <div className="tl-head">
                   <span className="strong">{ev.action}</span>
                   <span className="muted">
-                    {user.get(ev.userId)?.name} · {fmtDateTime(ev.at)}
+                    <Who id={ev.userId} /> · {fmtDateTime(ev.at)}
                   </span>
                 </div>
                 {ev.detail && <div className="tl-body">{ev.detail}</div>}

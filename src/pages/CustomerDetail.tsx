@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Who } from '../components/Who';
 import { Link, useParams } from 'react-router-dom';
 import { AlertCircle, CalendarPlus, ChevronLeft, Landmark, Mail, MessageSquarePlus, Pencil, Phone, Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '../auth/AuthProvider';
@@ -591,7 +592,7 @@ function InteractionList({
   contactName: (id?: string) => string | undefined;
   showBranch?: boolean;
 }) {
-  const { user, branch } = useLookups();
+  const { branch } = useLookups();
   if (items.length === 0) return <div className="empty">No interactions logged yet.</div>;
   return (
     <ul className="ix-list">
@@ -601,7 +602,7 @@ function InteractionList({
           <div className="ix-body">
             <div>{ix.summary}</div>
             <div className="muted small">
-              {user.get(ix.userId)?.name}
+              <Who id={ix.userId} />
               {contactName(ix.contactId) && <> with {contactName(ix.contactId)}</>}
               {showBranch && <>, {branch.get(ix.branchId)?.name}</>}
             </div>

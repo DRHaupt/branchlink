@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Who } from '../components/Who';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Copy, Mail, MessageSquarePlus, Phone, PhoneIncoming, Search } from 'lucide-react';
 import { useLookups, useStore } from '../data/store';
@@ -155,7 +156,7 @@ export function Call() {
 
 function CallerCard({ match, number }: { match: Match; number: string }) {
   const { state } = useStore();
-  const { asset, user, rentalsByCustomer } = useLookups();
+  const { asset, rentalsByCustomer } = useLookups();
   const [logging, setLogging] = useState(false);
   const [editingContact, setEditingContact] = useState(false);
   const c = match.customer;
@@ -300,7 +301,7 @@ function CallerCard({ match, number }: { match: Match; number: string }) {
                   <span className={`ix-channel ix-${ix.channel}`}>{channelMeta[ix.channel].label}</span>
                   <div className="ix-body">
                     <div>{ix.summary}</div>
-                    <div className="muted small">{user.get(ix.userId)?.name}</div>
+                    <div className="muted small"><Who id={ix.userId} /></div>
                   </div>
                   <span className="muted small nowrap">{timeAgo(ix.at)}</span>
                 </li>

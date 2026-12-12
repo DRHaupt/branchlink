@@ -6,6 +6,7 @@ import { Card, PageHeader, Pill } from '../../components/ui';
 import { ReadinessModal } from '../../components/ReadinessModal';
 import { InspectionModal } from '../../components/AssetModals';
 import { FlaggedCard } from '../../components/Flag';
+import { SlaCard } from '../Sla';
 import { daysFromNow, fmtNumber, fmtShortDate, timeAgo } from '../../lib/format';
 import type { Asset, FlagTarget } from '../../data/types';
 import { BranchPicker, Stat, todayLabel } from './common';
@@ -167,6 +168,7 @@ export function MaintenanceDashboard({ branchId, onBranch, switcher }: { branchI
         </Card>
 
         <div className="col">
+          <SlaCard kind="turnaround" inBranch={branchId === 'all' ? undefined : inBranch} limit={4} hideEmpty />
           <FlaggedCard types={MAINT_TYPES} inBranch={branchId === 'all' ? undefined : inBranch} title="Flagged equipment" limit={4} />
           <Card title="Service due by hours" flush>
             {d.service.length === 0 ? (
